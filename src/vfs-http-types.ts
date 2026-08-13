@@ -22,6 +22,11 @@ export interface Options {
    * Force the type of backend
    */
   backendType?: 'sync' | 'shared';
+  /**
+   * Optional file size in bytes
+   * If provided, the initial HEAD request will be skipped
+   */
+  maxFileSize?: number | bigint;
 }
 
 export const defaultOptions = {

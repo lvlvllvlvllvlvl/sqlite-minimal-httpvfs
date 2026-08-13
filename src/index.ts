@@ -1,7 +1,9 @@
 // This is the user-facing API
 // It runs in the user-thread (which is probably the main UI thread)
-import '#sqlite3-worker1-promiser.js';
-import type * as SQLite from '#sqlite3-worker1-promiser.js';
+import { sqlite3Worker1Promiser } from './sqlite3-worker1-promiser.js';
+import {
+  Worker1Promiser, Sqlite3Static, BindableValue
+} from '@sqlite.org/sqlite-wasm';
 import { debug } from './vfs-http-types.js';
 import * as VFSHTTP from './vfs-http-types.js';
 import { installHttpVfs } from './vfs-http.js';
@@ -21,19 +23,20 @@ export interface SQLiteOptions {
  * 
  * @param {SQLiteOptions} [options] Options object
  * @param {VFSHTTP.Backend | true} [options.http] Optional HTTP backend, either a shared one or a dedicated sync one
- * @returns {Promise<SQLite.Promiser>}
+ * @returns {Promise<Worker1Promiser & { close: () => void }>}
  */
-export function createSQLiteThread(options?: SQLiteOptions): Promise<SQLite.Promiser> {
+export function createSQLiteThread(options?: SQLiteOptions): Promise<Worker1Promiser & { close: () => void }> {
   debug['threads']('Creating new SQLite thread', options);
   let worker: Worker;
-  const r = new Promise<SQLite.Promiser>((resolve, reject) => {
+
+  const r = new Promise<Worker1Promiser>((resolve, reject) => {
     const promiser = sqlite3Worker1Promiser({
       onready: () => {
         resolve(promiser);
       },
       worker: () => {
         try {
-          worker = new Worker(new URL('./sqlite-worker.js', import.meta.url));
+          worker = new Worker(new URL('./sqlite-worker.js', import.meta.url), { type: 'module' });
           worker.onerror = (event) => console.error('Worker bootstrap failed', event);
           const backend = options?.http;
           // This is the SQLite worker green light
@@ -51,14 +54,16 @@ export function createSQLiteThread(options?: SQLiteOptions): Promise<SQLite.Prom
         } catch (e) {
           console.error('Failed to create SQLite worker', e);
           reject(e);
+          return undefined as unknown as Worker;
         }
       }
     });
   }).then((p) => {
-    p.close = () => {
+    const res = p as Worker1Promiser & { close: () => void };
+    res.close = () => {
       worker.terminate();
     };
-    return p;
+    return res;
   });
 
   return r;
@@ -174,12 +179,12 @@ export function createHttpBackend(options?: VFSHTTP.Options): VFSHTTP.Backend {
  * 
  * @param {SQLiteOptions} [options] Options object
  * @param {VFSHTTP.Backend | true} [options.http] Optional HTTP backend, either a shared one or a dedicated sync one
- * @returns {Promise<SQLite.SQLite3>}
+ * @returns {Promise<Sqlite3Static>}
  */
-export function initSyncSQLite(options?: SQLiteOptions): Promise<SQLite.SQLite3> {
+export function initSyncSQLite(options?: SQLiteOptions): Promise<Sqlite3Static> {
   debug['threads']('Initializing synchronous SQLite', options);
 
-  return import('#sqlite3.js')
+  return import('@sqlite.org/sqlite-wasm')
     .then((mod) => mod.default())
     .then((sqlite3) => {
       const backend = options?.http;
@@ -214,23 +219,23 @@ export interface SQLiteHTTPPool {
   /**
    * Run an SQL statement
    * @param {string} sql SQL statement
-   * @param {Record<string, SQLite.SQLBindable> | SQLite.SQLBindable[]} [bind] Optional map of values to be bound
+   * @param {Record<string, BindableValue> | BindableValue[]} [bind] Optional map of values to be bound
    * @param {Record<string, any>} [options] Options
    * @param {'array' | 'object'} [options.rowMode] SQLite row format, @default array
-   * @returns {Promise<SQLite.Row[]>}
+   * @returns {Promise<any[]>}
    */
-  exec(sql: string, bind?: Record<string, SQLite.SQLBindable> | SQLite.SQLBindable[], opts?: {
+  exec(sql: string, bind?: Record<string, BindableValue> | BindableValue[], opts?: {
     rowMode?: 'array';
-  }): Promise<SQLite.RowArray[]>;
-  exec(sql: string, bind: Record<string, SQLite.SQLBindable> | SQLite.SQLBindable[] | undefined, opts: {
+  }): Promise<unknown[]>;
+  exec(sql: string, bind: Record<string, BindableValue> | BindableValue[] | undefined, opts: {
     rowMode: 'object';
-  }): Promise<SQLite.RowObject[]>;
+  }): Promise<unknown[]>;
 
   readonly backendType: VFSHTTP.Backend['type'];
 }
 
 type PoolThread = {
-  worker: SQLite.Promiser;
+  worker: Worker1Promiser & { close: () => void };
   busy: null | Promise<void>;
 };
 
@@ -274,9 +279,9 @@ export async function createSQLiteHTTPPool(opts: {
 
     exec: async function (
       sql: string,
-      bind?: Record<string, SQLite.SQLBindable> | SQLite.SQLBindable[],
+      bind?: Record<string, BindableValue> | BindableValue[],
       opts?: {
-        rowMode?: SQLite.RowMode;
+        rowMode?: 'array' | 'object';
       }
     ) {
       let w: PoolThread | undefined;
@@ -286,24 +291,27 @@ export async function createSQLiteHTTPPool(opts: {
           await Promise.race(workers.map((w) => w.busy)).catch(() => undefined);
       } while (!w);
 
-      const results: SQLite.RowArray[] | SQLite.RowObject[] = [];
+      const results: unknown[] = [];
       w.busy = w.worker('exec', {
         sql,
         bind,
-        rowMode: opts?.rowMode,
-        callback: (row: SQLite.RowArray & SQLite.RowObject) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        rowMode: opts?.rowMode as any,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        callback: (row: any) => {
           if (row.row)
             results.push(row);
         }
-      } as (SQLite.MessageExecArray & SQLite.MessageExecObject))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any)
         .then(() => undefined)
         .finally(() => {
           if (!w) throw new Error('Lost worker pool');
           w.busy = null;
         });
-      await w.busy;
 
-      return results as SQLite.RowArray[] & SQLite.RowObject[];
+      await w.busy;
+      return results;
     }
   };
 }

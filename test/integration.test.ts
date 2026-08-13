@@ -34,12 +34,13 @@ describe('integration tests', () => {
         } catch { /* empty */ }
         execSync('npm install');
         execSync(install);
+        const env = { ...process.env, CI: 'false' };
         if (karma) {
-          execSync('npm run build', { stdio: 'pipe' });
+          execSync('npm run build', { stdio: 'pipe', env });
           process.chdir(root);
-          execSync(`karma start ${karmaPath}`);
+          execSync(`karma start ${karmaPath}`, { env });
         } else {
-          execSync('npm test');
+          execSync('npm test', { env });
         }
       } catch (e) {
         const execErr = e as Error & {stdout: Buffer, stderr: Buffer };

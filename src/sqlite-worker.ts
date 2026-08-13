@@ -1,5 +1,7 @@
 // This is the entry point for an SQLite worker thread
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { installHttpVfs } from './vfs-http.js';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { installSyncHttpVfs } from './vfs-sync-http.js';
 import * as VFSHTTP from './vfs-http-types.js';
 import { debug } from './vfs-http-types.js';
@@ -14,7 +16,7 @@ globalThis.onmessage = ({ data }) => {
     httpChannel?: VFSHTTP.BackendChannel | boolean | undefined;
     httpOptions?: VFSHTTP.Options;
   };
-  import('#sqlite3.js')
+  import('@sqlite.org/sqlite-wasm')
     .then((mod) => mod.default())
     .then((sqlite3) => {
       debug['threads']('SQLite init');

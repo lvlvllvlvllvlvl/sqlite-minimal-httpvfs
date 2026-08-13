@@ -7,43 +7,44 @@ import { LRUCache } from 'lru-cache';
 import { ntoh16 } from './endianness.js';
 import * as VFSHTTP from './vfs-http-types.js';
 import { debug } from './vfs-http-types.js';
-import { SQLite3, Internal } from '../deps/types/sqlite3.js';
+import { Sqlite3Static, WasmPointer, sqlite3_file } from '@sqlite.org/sqlite-wasm';
 
 interface FileDescriptor {
-  fid: Internal.FH;
+  fid: WasmPointer;
   url: string;
-  sq3File: Internal.CStruct;
+  sq3File: sqlite3_file;
   size: bigint;
   pageSize: number;
   pageCache: LRUCache<number, Uint8Array | number>;
 }
 
-const openFiles: Record<Internal.FH, FileDescriptor> = {};
+const openFiles: Record<WasmPointer, FileDescriptor> = {};
 
-export function installSyncHttpVfs(sqlite3: SQLite3, options?: VFSHTTP.Options) {
+export function installSyncHttpVfs(sqlite3: Sqlite3Static, options?: VFSHTTP.Options) {
   const capi = sqlite3.capi;
   const wasm = sqlite3.wasm;
   const sqlite3_vfs = capi.sqlite3_vfs;
-  const sqlite3_file = capi.sqlite3_file;
   const sqlite3_io_methods = capi.sqlite3_io_methods;
 
   const httpVfs = new sqlite3_vfs();
   const httpIoMethods = new sqlite3_io_methods();
 
   httpVfs.$iVersion = 1;
-  httpVfs.$szOsFile = capi.sqlite3_file.structInfo.sizeof;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  httpVfs.$szOsFile = (capi.sqlite3_file as any).structInfo.sizeof;
   httpVfs.$mxPathname = 1024;
-  httpVfs.$zName = wasm.allocCString('http');
+  httpVfs.$zName = wasm.allocCString('http', false);
 
-  httpVfs.$xDlOpen = httpVfs.$xDlError = httpVfs.$xDlSym = httpVfs.$xDlClose = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (httpVfs as any).xDlOpen = (httpVfs as any).xDlError = (httpVfs as any).xDlSym = (httpVfs as any).xDlClose = 0;
 
   const ioSyncWrappers = {
-    xCheckReservedLock: function (fid: Internal.FH, out: Internal.CPointer): number {
+    xCheckReservedLock: function (fid: WasmPointer, out: WasmPointer): number {
       debug['vfs']('xCheckReservedLock', fid, out);
       wasm.poke(out, 0, 'i32');
       return 0;
     },
-    xClose: function (fid: Internal.FH): number {
+    xClose: function (fid: WasmPointer): number {
       debug['vfs']('xClose', fid);
       if (!openFiles[fid]) {
         return capi.SQLITE_NOTFOUND;
@@ -51,30 +52,30 @@ export function installSyncHttpVfs(sqlite3: SQLite3, options?: VFSHTTP.Options) 
       delete openFiles[fid];
       return 0;
     },
-    xDeviceCharacteristics: function (fid: Internal.FH): number {
+    xDeviceCharacteristics: function (fid: WasmPointer): number {
       debug['vfs']('xDeviceCharacteristics', fid);
       return capi.SQLITE_IOCAP_IMMUTABLE;
     },
-    xFileControl: function (fid: Internal.FH, op: number, arg: number): number {
+    xFileControl: function (fid: WasmPointer, op: number, arg: number): number {
       debug['vfs']('xFileControl', fid, op, arg);
       if (op === capi.SQLITE_FCNTL_SYNC)
         return capi.SQLITE_OK;
       return capi.SQLITE_NOTFOUND;
     },
-    xFileSize: function (fid: Internal.FH, size: Internal.CPointer) {
+    xFileSize: function (fid: WasmPointer, size: WasmPointer) {
       debug['vfs']('xFileSize', fid, size);
       if (!openFiles[fid]) {
         return capi.SQLITE_NOTFOUND;
       }
       debug['vfs']('file size is ', openFiles[fid].size);
-      wasm.poke(size, openFiles[fid].size, 'i64');
-      return 0;
+      wasm.poke64(size, openFiles[fid].size);
+      return capi.SQLITE_OK;
     },
-    xLock: function (fid: Internal.FH, lock: number) {
+    xLock: function (fid: WasmPointer, lock: number) {
       debug['vfs']('xLock', fid, lock);
       return 0;
     },
-    xRead: function (fid: Internal.FH, dest: Internal.CPointer | Uint8Array, n: number, offset: bigint) {
+    xRead: function (fid: WasmPointer, dest: WasmPointer, n: number, offset: bigint) {
       debug['vfs']('xRead (sync)', fid, dest, n, offset);
       if (Number(offset) > Number.MAX_SAFE_INTEGER) {
         // CampToCamp are not supported
@@ -89,13 +90,16 @@ export function installSyncHttpVfs(sqlite3: SQLite3, options?: VFSHTTP.Options) 
         // Determine the page size if we don't know it
         // It is in two big-endian bytes at offset 16 in what is always the first page
         entry.pageSize = 1024;
-        const pageDataBuffer = new Uint8Array(2);
+        const pageDataBuffer = wasm.alloc(2);
         const r = ioSyncWrappers.xRead(fid, pageDataBuffer, 2, BigInt(16));
-        const pageData = new Uint16Array(pageDataBuffer.buffer);
-        if (r !== 0)
+        const pageData = new Uint16Array(wasm.heap8u().buffer, pageDataBuffer, 1);
+        if (r !== 0) {
+          wasm.dealloc(pageDataBuffer);
           return capi.SQLITE_IOERR;
+        }
         ntoh16(pageData);
         entry.pageSize = pageData[0];
+        wasm.dealloc(pageDataBuffer);
         if (entry.pageSize == 1) {
           // From https://www.sqlite.org/fileformat2.html#database_header,
           // a value of 1 represents a page size of 65536.
@@ -192,46 +196,44 @@ export function installSyncHttpVfs(sqlite3: SQLite3, options?: VFSHTTP.Options) 
         }
 
         const pageOffset = Number(offset - pageStart);
-        if (dest instanceof Uint8Array)
-          dest.set(data.subarray(pageOffset, pageOffset + n));
-        else
-          wasm.heap8u().set(data.subarray(pageOffset, pageOffset + n), dest);
+        wasm.heap8u().set(data.subarray(pageOffset, pageOffset + n), dest);
         return capi.SQLITE_OK;
       } catch (e) {
         console.error(`Sync HTTP VFS: xRead failed for ${entry.url} (error: ${e})`);
         return capi.SQLITE_ERROR;
       }
     },
-    xSync: function (fid: Internal.FH, flags: number) {
+    xSync: function (fid: WasmPointer, flags: number) {
       debug['vfs']('xSync', fid, flags);
       return 0;
     },
-    xTruncate: function (fid: Internal.FH, size: number) {
+    xTruncate: function (fid: WasmPointer, size: number) {
       debug['vfs']('xTruncate', fid, size);
       return 0;
     },
-    xUnlock: function (fid: Internal.FH, lock: number) {
+    xUnlock: function (fid: WasmPointer, lock: number) {
       debug['vfs']('xUnlock', fid, lock);
       return 0;
     },
-    xWrite: function (fid: Internal.FH, src: Uint8Array, n: number, offset: bigint) {
+    xWrite: function (fid: WasmPointer, src: Uint8Array, n: number, offset: bigint) {
       debug['vfs']('xWrite', fid, src, n, offset);
       return capi.SQLITE_READONLY;
     }
   };
 
   const vfsSyncWrappers = {
-    xAccess: function (vfs: Internal.CPointer,
-      name: Internal.CPointer,
+    xAccess: function (vfs: WasmPointer,
+      name: WasmPointer,
       flags: number,
-      out: Internal.CPointer) {
+      out: WasmPointer) {
       debug['vfs']('xAccess', vfs, name, flags, out);
       if ((flags & capi.SQLITE_OPEN_READONLY) === 0) {
         wasm.poke(out, 0, 'i32');
         return capi.SQLITE_OK;
       }
 
-      const fid = Symbol();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const fid = 0 as any;
       const r = vfsSyncWrappers.xOpen(vfs, name, fid, flags, out);
       if (r === capi.SQLITE_OK) {
         ioSyncWrappers.xClose(fid);
@@ -241,39 +243,39 @@ export function installSyncHttpVfs(sqlite3: SQLite3, options?: VFSHTTP.Options) 
       }
       return capi.SQLITE_OK;
     },
-    xCurrentTime: function (vfs: Internal.CPointer, out: Internal.CPointer) {
+    xCurrentTime: function (vfs: WasmPointer, out: WasmPointer) {
       debug['vfs']('xCurrentTime', vfs, out);
-      wasm.poke(out, 2440587.5 + (new Date().getTime() / 86400000), 'double');
-      return 0;
+      wasm.poke64f(out, 2440587.5 + (new Date().getTime() / 86400000));
+      return capi.SQLITE_OK;
     },
-    xCurrentTimeInt64: function (vfs: Internal.CPointer, out: Internal.CPointer) {
+    xCurrentTimeInt64: function (vfs: WasmPointer, out: WasmPointer) {
       debug['vfs']('xCurrentTimeInt64', vfs, out);
-      wasm.poke(out, (BigInt(2440587.5) * BigInt(86400000)) + BigInt(new Date().getTime()), 'i64');
-      return 0;
+      wasm.poke64(out, (BigInt(2440587) * BigInt(86400000)) + BigInt(43200000) + BigInt(new Date().getTime()));
+      return capi.SQLITE_OK;
     },
-    xDelete: function (vfs: Internal.CPointer, name: Internal.CPointer, doSyncDir: boolean) {
+    xDelete: function (vfs: WasmPointer, name: WasmPointer, doSyncDir: number) {
       debug['vfs']('xDelete', vfs, name, doSyncDir);
       return capi.SQLITE_READONLY;
     },
-    xFullPathname: function (vfs: Internal.CPointer,
-      name: Internal.CPointer,
+    xFullPathname: function (vfs: WasmPointer,
+      name: WasmPointer,
       nOut: number,
-      pOut: Internal.CPointer) {
+      pOut: WasmPointer) {
       debug['vfs']('xFullPathname', vfs, name, nOut, pOut);
       const i = wasm.cstrncpy(pOut, name, nOut);
-      return i < nOut ? 0 : capi.SQLITE_CANTOPEN;
+      return (i < nOut) ? capi.SQLITE_OK : capi.SQLITE_CANTOPEN;
     },
-    xGetLastError: function (vfs: Internal.CPointer,
+    xGetLastError: function (vfs: WasmPointer,
       nOut: number,
-      pout: Internal.CPointer) {
+      pout: WasmPointer) {
       debug['vfs']('xGetLastError', vfs, nOut, pout);
       return 0;
     },
-    xOpen: function (vfs: Internal.CPointer,
-      name: Internal.CPointer,
-      fid: Internal.FH,
+    xOpen: function (vfs: WasmPointer,
+      name: WasmPointer,
+      fid: WasmPointer,
       flags: number,
-      pOutFlags: Internal.CPointer) {
+      pOutFlags: WasmPointer) {
       debug['vfs']('xOpen (sync)', vfs, name, fid, flags, pOutFlags);
       if (name === 0) {
         console.error('HTTP VFS does not support anonymous files');
@@ -282,37 +284,52 @@ export function installSyncHttpVfs(sqlite3: SQLite3, options?: VFSHTTP.Options) 
       if (typeof name !== 'number') {
         return capi.SQLITE_ERROR;
       }
-      const url = wasm.cstrToJs(name);
+      const url = wasm.cstrToJs(name) as string;
 
       let valid = false;
       let err: Error | null = null;
-      try {
-        const xhr = new XMLHttpRequest();
-        xhr.open('HEAD', url, false);
-        for (const h of Object.keys(options?.headers ?? VFSHTTP.defaultOptions.headers))
-          xhr.setRequestHeader(h, (options?.headers ?? VFSHTTP.defaultOptions.headers)[h]);
-        xhr.onload = () => {
-          const fh = Object.create(null) as FileDescriptor;
-          fh.fid = fid;
-          fh.url = url;
-          fh.sq3File = new sqlite3_file(fid);
-          fh.sq3File.$pMethods = httpIoMethods.pointer;
-          fh.size = BigInt(xhr.getResponseHeader('Content-Length') ?? 0);
-          fh.pageCache = new LRUCache({
-            maxSize: (options?.cacheSize ?? VFSHTTP.defaultOptions.cacheSize) * 1024,
-            sizeCalculation: (value) => (value as Uint8Array).byteLength ?? 4
-          });
-          if (xhr.getResponseHeader('Accept-Ranges') !== 'bytes') {
-            console.warn(`Server for ${url} does not advertise 'Accept-Ranges'. ` +
-              'If the server supports it, in order to remove this message, add "Accept-Ranges: bytes". ' +
-              'Additionally, if using CORS, add "Access-Control-Expose-Headers: *".');
-          }
-          openFiles[fid] = fh;
-          valid = true;
-        };
-        xhr.send();
-      } catch (e) {
-        err = e as Error;
+      if (options?.maxFileSize) {
+        const fh = Object.create(null) as FileDescriptor;
+        fh.fid = fid;
+        fh.url = url;
+        fh.sq3File = new capi.sqlite3_file(fid);
+        fh.sq3File.$pMethods = httpIoMethods.pointer;
+        fh.size = BigInt(options.maxFileSize);
+        fh.pageCache = new LRUCache({
+          maxSize: (options?.cacheSize ?? VFSHTTP.defaultOptions.cacheSize) * 1024,
+          sizeCalculation: (value) => (value as Uint8Array).byteLength ?? 4
+        });
+        openFiles[fid] = fh;
+        valid = true;
+      } else {
+        try {
+          const xhr = new XMLHttpRequest();
+          xhr.open('HEAD', url, false);
+          for (const h of Object.keys(options?.headers ?? VFSHTTP.defaultOptions.headers))
+            xhr.setRequestHeader(h, (options?.headers ?? VFSHTTP.defaultOptions.headers)[h]);
+          xhr.onload = () => {
+            const fh = Object.create(null) as FileDescriptor;
+            fh.fid = fid;
+            fh.url = url;
+            fh.sq3File = new capi.sqlite3_file(fid);
+            fh.sq3File.$pMethods = httpIoMethods.pointer;
+            fh.size = BigInt(xhr.getResponseHeader('Content-Length') ?? 0);
+            fh.pageCache = new LRUCache({
+              maxSize: (options?.cacheSize ?? VFSHTTP.defaultOptions.cacheSize) * 1024,
+              sizeCalculation: (value) => (value as Uint8Array).byteLength ?? 4
+            });
+            if (xhr.getResponseHeader('Accept-Ranges') !== 'bytes') {
+              console.warn(`Server for ${url} does not advertise 'Accept-Ranges'. ` +
+                'If the server supports it, in order to remove this message, add "Accept-Ranges: bytes". ' +
+                'Additionally, if using CORS, add "Access-Control-Expose-Headers: *".');
+            }
+            openFiles[fid] = fh;
+            valid = true;
+          };
+          xhr.send();
+        } catch (e) {
+          err = e as Error;
+        }
       }
 
       if (!valid) {
@@ -324,19 +341,27 @@ export function installSyncHttpVfs(sqlite3: SQLite3, options?: VFSHTTP.Options) 
     }
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sqlite3.vfs.installVfs({
-    io: { struct: httpIoMethods, methods: ioSyncWrappers },
-    vfs: { struct: httpVfs, methods: vfsSyncWrappers }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    io: { struct: httpIoMethods, methods: ioSyncWrappers as any },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vfs: { struct: httpVfs, methods: vfsSyncWrappers as any }
   });
 
-  sqlite3.oo1.DB.dbCtorHelper.setVfsPostOpenSql(
-    httpVfs.pointer,
-    function (oo1Db, sqlite3) {
-      sqlite3.capi.sqlite3_busy_timeout(oo1Db, options?.timeout ?? VFSHTTP.defaultOptions.timeout);
-      sqlite3.capi.sqlite3_exec(oo1Db, [
-        'PRAGMA journal_mode=DELETE;',
-        'PRAGMA cache_size=0;'
-      ], 0, 0, 0);
-    }
-  );
+  /*
+  if ((sqlite3.oo1 as any).DB.dbCtorHelper) {
+    (sqlite3.oo1 as any).DB.dbCtorHelper.setVfsPostOpenSql(
+      httpVfs.pointer,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      function (oo1Db: any, sqlite3: any) {
+        sqlite3.capi.sqlite3_busy_timeout(oo1Db, options?.timeout ?? VFSHTTP.defaultOptions.timeout);
+        sqlite3.capi.sqlite3_exec(oo1Db, [
+          'PRAGMA journal_mode=DELETE;',
+          'PRAGMA cache_size=0;'
+        ], 0, 0, 0);
+      }
+    );
+  }
+  */
 }

@@ -55,22 +55,31 @@ const backendAsyncMethods:
     if (entry !== undefined)
       return 0;
 
-    // Set a promise for the next opener of the same file to await upon
-    entry = fetch(msg.url, { method: 'HEAD', headers: { ...options?.headers } })
-      .then((head) => {
-        if (head.headers.get('Accept-Ranges') !== 'bytes') {
-          console.warn(`Server for ${msg.url} does not advertise 'Accept-Ranges'. ` +
-            'If the server supports it, in order to remove this message, add "Accept-Ranges: bytes". ' +
-            'Additionally, if using CORS, add "Access-Control-Expose-Headers: *".');
-        }
-        return {
-          url: msg.url,
-          id: nextId++,
-          size: BigInt(head.headers.get('Content-Length') ?? 0),
-          // This will be determined on the first read
-          pageSize: null
-        };
-      });
+    if (options?.maxFileSize) {
+      entry = {
+        url: msg.url,
+        id: nextId++,
+        size: BigInt(options.maxFileSize),
+        pageSize: null
+      };
+    } else {
+      // Set a promise for the next opener of the same file to await upon
+      entry = fetch(msg.url, { method: 'HEAD', headers: { ...options?.headers } })
+        .then((head) => {
+          if (head.headers.get('Accept-Ranges') !== 'bytes') {
+            console.warn(`Server for ${msg.url} does not advertise 'Accept-Ranges'. ` +
+              'If the server supports it, in order to remove this message, add "Accept-Ranges: bytes". ' +
+              'Additionally, if using CORS, add "Access-Control-Expose-Headers: *".');
+          }
+          return {
+            url: msg.url,
+            id: nextId++,
+            size: BigInt(head.headers.get('Content-Length') ?? 0),
+            // This will be determined on the first read
+            pageSize: null
+          };
+        });
+    }
     files.set(msg.url, entry);
     // Replace it with the actual entry once resolved
     files.set(msg.url, await entry);
