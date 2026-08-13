@@ -1,3 +1,11 @@
+## 1.3.0 2026-08-13
+
+- Rename project to `sqlite-http-vfs`
+- Modernize project to use `vite` for building and development
+- Use `@sqlite.org/sqlite-wasm` as a peer dependency instead of bundling it
+- Support skipping the initial `HEAD` request by passing `maxFileSize` in options
+- Update all integration tests to work with modern bundlers and peer dependency structure
+
 ## 1.2.0 2023-12-12
 
 - Update the SQLite WASM distribution to an official release, 3.44.2 built to WASM with emscripten 3.1.46

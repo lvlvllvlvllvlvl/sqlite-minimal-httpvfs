@@ -1,4 +1,4 @@
-import { createSQLiteThread, createHttpBackend } from 'sqlite-wasm-http';
+import { createSQLiteThread, createHttpBackend } from 'sqlite-http-vfs';
 
 (async function test() {
   const httpBackend = createHttpBackend({

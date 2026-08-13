@@ -19,9 +19,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      'sqlite-wasm-http': resolve(__dirname, 'src/index.ts'),
-      '#sqlite3.js': '@sqlite.org/sqlite-wasm',
-      '#sqlite3-worker1-promiser.js': '@sqlite.org/sqlite-wasm',
+      'sqlite-http-vfs': resolve(__dirname, 'src/index.ts'),
       '#XMLHttpRequest.cjs': resolve(__dirname, 'deps/XMLHttpRequest-stub.js'),
     },
   },

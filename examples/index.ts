@@ -1,4 +1,4 @@
-import { createSQLiteThread, createHttpBackend } from 'sqlite-wasm-http';
+import { createSQLiteThread, createHttpBackend } from 'sqlite-http-vfs';
 
 const pacman = new URL('./pacman.svg', import.meta.url);
 

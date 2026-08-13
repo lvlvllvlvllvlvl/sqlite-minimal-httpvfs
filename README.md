@@ -1,4 +1,4 @@
-# sqlite-wasm-http
+# sqlite-http-vfs
 
 SQLite WASM with HTTP VFS
 
@@ -7,7 +7,7 @@ SQLite WASM with HTTP VFS
 [![codecov](https://codecov.io/gh/mmomtchev/sqlite-wasm-http/branch/main/graph/badge.svg?token=SLQOP9XTEV)](https://codecov.io/gh/mmomtchev/sqlite-wasm-http)
 
 
-This project is inspired by [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs) but uses the new official SQLite WASM distribution.
+This project is inspired by [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs) but uses the new official SQLite WASM distribution. It is a modernized version that uses Vite for building and development, and requires `@sqlite.org/sqlite-wasm` as a peer dependency.
 
 It includes a number of improvements over the first version:
 * Based upon what will probably be the industry reference (backed by SQLite and Google)
@@ -34,7 +34,13 @@ If you intend to use Node.js only for bundling without using SQLite in a standal
 
 Experimental
 
-# Usage
+## Installation
+
+```bash
+npm install sqlite-http-vfs @sqlite.org/sqlite-wasm
+```
+
+Note that `@sqlite.org/sqlite-wasm` is a peer dependency and must be installed separately.
 
 If you are not already familiar with [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs), there is a brief presentation in the [Overview](#Overview) section.
 
@@ -62,7 +68,7 @@ In that case, `VACUUM INTO 'new-database.sqlite3';` instead.
 This method allows using the raw SQLite interface with the added support of an HTTP VFS.
 
 ```typescript
-import { createSQLiteThread, createHttpBackend } from 'sqlite-wasm-http';
+import { createSQLiteThread, createHttpBackend } from 'sqlite-http-vfs';
 
 // MBTiles is a common format for storing both vector and
 // raster maps in an SQLite database
@@ -107,6 +113,8 @@ A higher-level API allows to automatically use concurrent HTTP connections to th
 Unlike the previous API which is compatible with all SQLite VFS, this one works only for HTTP remote access.
 
 ```typescript
+import { createSQLiteHTTPPool } from 'sqlite-http-vfs';
+
 const remoteURL = 
   'https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles';
 const pool = await createSQLiteHTTPPool({ workers: 8 });

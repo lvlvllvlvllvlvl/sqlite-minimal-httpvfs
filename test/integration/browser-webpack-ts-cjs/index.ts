@@ -1,7 +1,7 @@
 /// <reference types="@types/mocha" />
 
 it('test', async () => {
-  const { createSQLiteThread, createHttpBackend } = await import('sqlite-wasm-http');
+  const { createSQLiteThread, createHttpBackend } = await import('sqlite-http-vfs');
   const httpBackend = createHttpBackend({
     maxPageSize: 1024,
     timeout: 10000
