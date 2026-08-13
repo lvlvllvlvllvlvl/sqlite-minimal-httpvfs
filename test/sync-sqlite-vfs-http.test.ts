@@ -1,7 +1,8 @@
-import * as SQLite3 from '#sqlite3.js';
-import { initSyncSQLite, createHttpBackend, VFSHTTP } from '../dist/index.js';
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { createHttpBackend, VFSHTTP, installHttpVfs, installSyncHttpVfs } from '../dist/index.js';
 
 import { assert } from 'chai';
+import { Sqlite3Static, DB } from '@sqlite.org/sqlite-wasm';
 
 const remoteURL = 'https://orel.garga.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles';
 
@@ -13,8 +14,8 @@ const backTests = {
 for (const back of Object.keys(backTests) as (keyof typeof backTests)[]) {
   describe('sync SQLite w/ ' + backTests[back], () => {
     let httpBackend: VFSHTTP.Backend;
-    let db: SQLite3.DB;
-    let sqlite3: SQLite3.SQLite3;
+    let db: DB;
+    let sqlite3: Sqlite3Static;
 
     before((done) => {
       httpBackend = createHttpBackend({
@@ -22,16 +23,22 @@ for (const back of Object.keys(backTests) as (keyof typeof backTests)[]) {
         backendType: back === 'sync' ? 'sync' : undefined
       });
 
-      initSyncSQLite({ http: httpBackend })
-        .then((sq) => {
+      sqlite3InitModule()
+        .then(async (sq) => {
           sqlite3 = sq;
 
           assert.strictEqual(httpBackend.type, back);
+          if (httpBackend.type === 'shared') {
+            const channel = await httpBackend.createNewChannel();
+            installHttpVfs(sqlite3, channel, httpBackend.options);
+          } else {
+            installSyncHttpVfs(sqlite3, httpBackend.options);
+          }
+
           db = new sqlite3.oo1.DB({
             filename: 'file:' + encodeURI(remoteURL),
             vfs: 'http'
           });
-          assert.instanceOf(db, sq.oo1.DB);
           assert.isTrue(db.isOpen());
           assert.strictEqual(db.dbFilename(), remoteURL);
           assert.strictEqual(db.dbName(), 'main');

@@ -5,6 +5,7 @@
 - Use `@sqlite.org/sqlite-wasm` as a peer dependency instead of bundling it
 - Support skipping the initial `HEAD` request by passing `maxFileSize` in options
 - Update all integration tests to work with modern bundlers and peer dependency structure
+- Simplify the API by removing worker and pool helpers, focusing exclusively on VFS implementation
 
 ## 1.2.0 2023-12-12
 

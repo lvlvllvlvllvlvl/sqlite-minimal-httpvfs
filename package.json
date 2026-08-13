@@ -9,14 +9,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./sqlite3.js": {
-      "types": "./dist/sqlite3.d.ts",
-      "import": "./dist/sqlite3.js"
-    },
-    "./sqlite3-worker1-promiser.js": {
-      "types": "./dist/sqlite3-worker1-promiser.d.ts",
-      "import": "./dist/sqlite3-worker1-promiser.js"
     }
   },
   "imports": {

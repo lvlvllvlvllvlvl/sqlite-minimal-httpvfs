@@ -65,69 +65,47 @@ In that case, `VACUUM INTO 'new-database.sqlite3';` instead.
 
 ## Using the SQLite API
 
-This method allows using the raw SQLite interface with the added support of an HTTP VFS.
+This method allows using the raw SQLite interface with the added support of an HTTP VFS. This library provides only the VFS implementation, you are responsible for managing your own workers.
+
+### Inside the SQLite worker
 
 ```typescript
-import { createSQLiteThread, createHttpBackend } from 'sqlite-http-vfs';
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { installHttpVfs } from 'sqlite-http-vfs';
 
-// MBTiles is a common format for storing both vector and
-// raster maps in an SQLite database
+const sqlite3 = await sqlite3InitModule();
+
+self.onmessage = (ev) => {
+  if (ev.data.httpChannel) {
+    // Install the VFS using the channel provided by the main thread
+    installHttpVfs(sqlite3, ev.data.httpChannel, ev.data.httpOptions);
+  }
+}
+```
+
+### In the main thread
+
+```typescript
+import { createHttpBackend } from 'sqlite-http-vfs';
+
 const remoteURL = 
   'https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles';
+
 // createHttpBackend will autodetect if you can use SharedArrayBuffer or not
 const httpBackend = createHttpBackend({
   maxPageSize: 4096,    // this is the current default SQLite page size
   timeout: 10000,       // 10s
   cacheSize: 4096       // 4 MB
 });
+
+// Create your own worker
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+
 // Multiple DB workers can be created, all sharing the same backend cache
-// db is a raw SQLite Promiser object as described here:
-// https://sqlite.org/wasm/doc/trunk/api-worker1.md
-const db = await createSQLiteThread({ http: httpBackend });
-// This API is compatible with all SQLite VFS
-await db('open', { filename: 'file:' + encodeURI(remoteURL), vfs: 'http' });
-await db('exec', {
-  sql: 'SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles ' +
-    'WHERE zoom_level = 10 AND tile_column = $col AND tile_row = $row',
-  bind: { $col: 600, $row: 600 },
-  callback: (msg) => {
-    if (msg.row) {
-      console.log(msg.columnNames);
-      console.log(msg.row);
-    } else {
-      console.log('end');
-    }
-  }
-});
-// This closes the DB connection
-await db('close', {});
-// This terminates the SQLite worker
-db.close();
-await httpBackend.close();
-```
-
-## Using the automated pool
-
-A higher-level API allows to automatically use concurrent HTTP connections to the same SQLite database.
-
-Unlike the previous API which is compatible with all SQLite VFS, this one works only for HTTP remote access.
-
-```typescript
-import { createSQLiteHTTPPool } from 'sqlite-http-vfs';
-
-const remoteURL = 
-  'https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles';
-const pool = await createSQLiteHTTPPool({ workers: 8 });
-await pool.open(remoteURL);
-// This will automatically use a free thread from the pool
-const tile = await pool.exec(
-    'SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles ' +
-    'WHERE zoom_level = 10 AND tile_column = $col AND tile_row = $row',
-    { $col: 600, $row: 600 });
-console.log(tile[0].columnNames);
-console.log(tile[0].row);
-// This shutdowns the pool
-await pool.close();
+if (httpBackend.type === 'shared') {
+  const channel = await httpBackend.createNewChannel();
+  worker.postMessage({ httpChannel: channel, httpOptions: httpBackend.options }, [channel.port]);
+}
 ```
 
 ## Further information

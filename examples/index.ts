@@ -1,4 +1,4 @@
-import { createSQLiteThread, createHttpBackend } from 'sqlite-http-vfs';
+import { createHttpBackend } from 'sqlite-http-vfs';
 
 const pacman = new URL('./pacman.svg', import.meta.url);
 
@@ -8,7 +8,39 @@ const pacman = new URL('./pacman.svg', import.meta.url);
     timeout: 30000
   });
   document.getElementById(`backend-${httpBackend.type}`).hidden = false;
-  const db = await createSQLiteThread({ http: httpBackend });
+
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+
+  const workerReady = new Promise((resolve) => {
+    worker.onmessage = (ev) => {
+      if (ev.data.type === 'ready') resolve(null);
+    };
+  });
+  await workerReady;
+
+  if (httpBackend.type === 'shared') {
+    const channel = await httpBackend.createNewChannel();
+    worker.postMessage({ httpChannel: channel, httpOptions: httpBackend.options }, [channel.port]);
+  }
+
+  // A very simple promiser-like wrapper for the demo
+  const db = (type: string, args: Record<string, unknown>) => {
+    return new Promise((resolve, reject) => {
+      const handler = (ev: MessageEvent) => {
+        if (ev.data.type === type + '-result') {
+          worker.removeEventListener('message', handler);
+          if (ev.data.error) reject(ev.data.error);
+          else resolve(ev.data.result);
+        } else if (ev.data.type === 'row') {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          if ((args as any).callback) (args as any).callback(ev.data.row);
+        }
+      };
+      worker.addEventListener('message', handler);
+      worker.postMessage({ type, ...args });
+    });
+  };
+
   const remoteDB = 'https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles';
 
   const elUrl = document.getElementById('input-url') as HTMLInputElement;

@@ -1,73 +1,10 @@
 // This is the user-facing API
-// It runs in the user-thread (which is probably the main UI thread)
-import { sqlite3Worker1Promiser } from './sqlite3-worker1-promiser.js';
-import {
-  Worker1Promiser, Sqlite3Static, BindableValue
-} from '@sqlite.org/sqlite-wasm';
 import { debug } from './vfs-http-types.js';
 import * as VFSHTTP from './vfs-http-types.js';
-import { installHttpVfs } from './vfs-http.js';
-import { installSyncHttpVfs } from './vfs-sync-http.js';
 
 export * as VFSHTTP from './vfs-http-types.js';
-
-export interface SQLiteOptions {
-  http?: VFSHTTP.Backend;
-}
-
-/**
- * Creates a new SQLite worker thread, can accept an optional HTTP backend for HTTP support.
- * 
- * The sync backend is particularly inefficient in Node.js and should never be used except for unit-testing browser
- * code.
- * 
- * @param {SQLiteOptions} [options] Options object
- * @param {VFSHTTP.Backend | true} [options.http] Optional HTTP backend, either a shared one or a dedicated sync one
- * @returns {Promise<Worker1Promiser & { close: () => void }>}
- */
-export function createSQLiteThread(options?: SQLiteOptions): Promise<Worker1Promiser & { close: () => void }> {
-  debug['threads']('Creating new SQLite thread', options);
-  let worker: Worker;
-
-  const r = new Promise<Worker1Promiser>((resolve, reject) => {
-    const promiser = sqlite3Worker1Promiser({
-      onready: () => {
-        resolve(promiser);
-      },
-      worker: () => {
-        try {
-          worker = new Worker(new URL('./sqlite-worker.js', import.meta.url), { type: 'module' });
-          worker.onerror = (event) => console.error('Worker bootstrap failed', event);
-          const backend = options?.http;
-          // This is the SQLite worker green light
-          if (backend?.type === 'shared') {
-            backend.createNewChannel()
-              .then((channel) => {
-                worker.postMessage({ httpChannel: channel, httpOptions: backend.options }, [channel.port]);
-              });
-          } else if (backend?.type === 'sync') {
-            worker.postMessage({ httpChannel: true, httpOptions: backend.options });
-          } else {
-            worker.postMessage({});
-          }
-          return worker;
-        } catch (e) {
-          console.error('Failed to create SQLite worker', e);
-          reject(e);
-          return undefined as unknown as Worker;
-        }
-      }
-    });
-  }).then((p) => {
-    const res = p as Worker1Promiser & { close: () => void };
-    res.close = () => {
-      worker.terminate();
-    };
-    return res;
-  });
-
-  return r;
-}
+export { installHttpVfs } from './vfs-http.js';
+export { installSyncHttpVfs } from './vfs-sync-http.js';
 
 const noSharedBufferMsg = 'SharedArrayBuffer is not available. ' +
   'If your browser supports it, the webserver must send ' +
@@ -106,7 +43,7 @@ export function createHttpBackend(options?: VFSHTTP.Options): VFSHTTP.Backend {
   }
 
   let nextId = 1;
-  const worker = new Worker(new URL('./vfs-http-worker.js', import.meta.url));
+  const worker = new Worker(new URL('./vfs-http-worker.js', import.meta.url), { type: 'module' });
   worker.postMessage({ msg: 'init', options });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -168,150 +105,5 @@ export function createHttpBackend(options?: VFSHTTP.Options): VFSHTTP.Backend {
         };
       });
     },
-  };
-}
-
-/**
- * Initialize synchronous SQLite in the current thread, can accept an optional HTTP backend for HTTP support.
- * 
- * The sync backend is particularly inefficient in Node.js and should never be used except for unit-testing browser
- * code.
- * 
- * @param {SQLiteOptions} [options] Options object
- * @param {VFSHTTP.Backend | true} [options.http] Optional HTTP backend, either a shared one or a dedicated sync one
- * @returns {Promise<Sqlite3Static>}
- */
-export function initSyncSQLite(options?: SQLiteOptions): Promise<Sqlite3Static> {
-  debug['threads']('Initializing synchronous SQLite', options);
-
-  return import('@sqlite.org/sqlite-wasm')
-    .then((mod) => mod.default())
-    .then((sqlite3) => {
-      const backend = options?.http;
-      if (backend?.type === 'shared') {
-        return backend.createNewChannel().then((channel) => {
-          installHttpVfs(sqlite3, channel, backend.options);
-          return sqlite3;
-        });
-      } else if (backend?.type === 'sync') {
-        installSyncHttpVfs(sqlite3, backend.options);
-        return sqlite3;
-      }
-
-      return sqlite3;
-    });
-}
-
-export interface SQLiteHTTPPool {
-  /**
-   * Open a new remote database
-   * @param {string} url Remote database
-   * @returns {Promise<void>}
-   */
-  open(url: string): Promise<void>;
-
-  /**
-   * Dispose of the pool (stops the background workers)
-   * @returns {Promise<void>}
-   */
-  close(): Promise<void>;
-
-  /**
-   * Run an SQL statement
-   * @param {string} sql SQL statement
-   * @param {Record<string, BindableValue> | BindableValue[]} [bind] Optional map of values to be bound
-   * @param {Record<string, any>} [options] Options
-   * @param {'array' | 'object'} [options.rowMode] SQLite row format, @default array
-   * @returns {Promise<any[]>}
-   */
-  exec(sql: string, bind?: Record<string, BindableValue> | BindableValue[], opts?: {
-    rowMode?: 'array';
-  }): Promise<unknown[]>;
-  exec(sql: string, bind: Record<string, BindableValue> | BindableValue[] | undefined, opts: {
-    rowMode: 'object';
-  }): Promise<unknown[]>;
-
-  readonly backendType: VFSHTTP.Backend['type'];
-}
-
-type PoolThread = {
-  worker: Worker1Promiser & { close: () => void };
-  busy: null | Promise<void>;
-};
-
-/**
- * Higher-level API for working with a pool
- * @param {number} [opts.workers] Number of concurrent workers to spawn, @default 1
- * @param {VFSHTTP.Options} [opts.httpOptions] Options to pass to the HTTP backend
- */
-export async function createSQLiteHTTPPool(opts: {
-  workers?: number,
-  httpOptions?: VFSHTTP.Options;
-}): Promise<SQLiteHTTPPool> {
-  const backend = createHttpBackend(opts?.httpOptions);
-
-  const workers: PoolThread[] = [];
-  const startq: Promise<void>[] = [];
-  for (let i = 0; i < (opts.workers ?? 1); i++) {
-    startq.push(createSQLiteThread({ http: backend })
-      .then((worker) =>
-        workers.push({
-          worker,
-          busy: null
-        }))
-      .then(() => undefined));
-  }
-  await Promise.all(startq);
-
-  return {
-    backendType: backend.type,
-
-    open: (url: string) =>
-      Promise.all(workers.map((w) => w.worker('open', {
-        filename: 'file:' + encodeURI(url),
-        vfs: 'http'
-      })))
-        .then(() => undefined),
-
-    close: () =>
-      Promise.all(workers.map((w) => w.worker.close()))
-        .then(() => backend.close()),
-
-    exec: async function (
-      sql: string,
-      bind?: Record<string, BindableValue> | BindableValue[],
-      opts?: {
-        rowMode?: 'array' | 'object';
-      }
-    ) {
-      let w: PoolThread | undefined;
-      do {
-        w = workers.find((w) => !w.busy);
-        if (!w)
-          await Promise.race(workers.map((w) => w.busy)).catch(() => undefined);
-      } while (!w);
-
-      const results: unknown[] = [];
-      w.busy = w.worker('exec', {
-        sql,
-        bind,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        rowMode: opts?.rowMode as any,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        callback: (row: any) => {
-          if (row.row)
-            results.push(row);
-        }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
-        .then(() => undefined)
-        .finally(() => {
-          if (!w) throw new Error('Lost worker pool');
-          w.busy = null;
-        });
-
-      await w.busy;
-      return results;
-    }
   };
 }

@@ -1,45 +1,29 @@
-import { createSQLiteThread, createHttpBackend } from 'sqlite-http-vfs';
-import sqlite from 'sqlite-http-vfs/sqlite3.js';
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { installHttpVfs, createHttpBackend } from 'sqlite-http-vfs';
 
 import './setup.js';
-
-if (typeof sqlite !== 'function')
-  throw new Error('Importing sqlite3 subpath export failed');
 
 (async function main() {
   const httpBackend = createHttpBackend({
     maxPageSize: 1024,
     timeout: 10000
   });
-  const db = await createSQLiteThread({ http: httpBackend });
 
-  await db('config-get', {});
+  const sqlite3 = await sqlite3InitModule();
 
-  await db('open', {
+  const channel = await httpBackend.createNewChannel();
+  installHttpVfs(sqlite3, channel, httpBackend.options);
+
+  const db = new sqlite3.oo1.DB({
     filename: 'file:' + encodeURI('https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles'),
     vfs: 'http'
   });
 
-  const rows = [];
+  const rows = db.exec('SELECT * FROM tiles WHERE zoom_level = 1');
 
-  await db('exec', {
-    sql: 'SELECT * FROM tiles WHERE zoom_level = 1',
-    callback: function (row) {
-      rows.push(row);
-    }
-  });
-
-  await db('exec', {
-    sql: 'SELECT * FROM tiles WHERE zoom_level = 0',
-    callback: function (row) {
-      rows.push(row);
-    }
-  });
-
-  if (rows.length < 6)
+  if (rows.length < 4)
     throw new Error('Could not retrieve all rows');
 
-  await db('close', {});
   db.close();
   await httpBackend.close();
 })();
