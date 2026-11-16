@@ -1,8 +1,9 @@
 {
   "compilerOptions": {
     "module": "node16",
-    "target": "es6",
-    "lib": ["webWorker"],
+    "target": "es2023",
+    "lib": ["es2023", "webWorker"],
+    "types": ["node"],
     "esModuleInterop": true,
     "moduleResolution": "node16",
     "sourceMap": true,
