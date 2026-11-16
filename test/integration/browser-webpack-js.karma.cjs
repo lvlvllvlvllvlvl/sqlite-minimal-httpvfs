@@ -3,29 +3,27 @@
 
 module.exports = function (config) {
   config.set({
-    basePath: '',
-    frameworks: ['mocha'],
+    basePath: "",
+    frameworks: ["mocha"],
     client: {
       mocha: {
-        reporter: 'html',
-        timeout: 40000
-      }
+        reporter: "html",
+        timeout: 40000,
+      },
     },
     files: [
-      { pattern: 'browser-webpack-js/temp/bundle.js', included: true },
-      { pattern: 'browser-webpack-js/temp/*', served: true, included: false }
+      { pattern: "browser-webpack-js/temp/bundle.js", included: true },
+      { pattern: "browser-webpack-js/temp/*", served: true, included: false },
     ],
-    exclude: [
-    ],
-    preprocessors: {
-    },
-    reporters: ['progress'],
+    exclude: [],
+    preprocessors: {},
+    reporters: ["progress"],
     port: 9876,
     colors: true,
     logLevel: config.LOG_INFO,
     autoWatch: false,
-    browsers: ['ChromeHeadless'],
+    browsers: ["ChromeHeadless"],
     singleRun: true,
-    concurrency: Infinity
+    concurrency: Infinity,
   });
 };

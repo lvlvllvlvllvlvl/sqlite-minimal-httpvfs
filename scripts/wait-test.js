@@ -4,6 +4,6 @@
 // because they use asynchronous initialization
 // while mocha does not support asynchronous registering of new tests
 
-it('wait for async loading', (done) => {
+it("wait for async loading", (done) => {
   window.testDone = done;
 });

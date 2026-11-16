@@ -1,53 +1,57 @@
-import * as path from 'path';
-import * as fs from 'fs';
-import * as process from 'process';
-import * as url from 'url';
-import { execSync } from 'child_process';
+import { execSync } from "child_process";
+import * as fs from "fs";
+import * as path from "path";
+import * as process from "process";
+import * as url from "url";
 
-describe('integration tests', () => {
+describe("integration tests", () => {
   const dirname = url.fileURLToPath(new URL(import.meta.url).href);
-  const testDir = path.resolve(dirname, '..', 'integration');
+  const testDir = path.resolve(dirname, "..", "integration");
   const list = fs.readdirSync(testDir);
 
-  const install = process.env.SQLITE_INSTALL_CMD ?? 'npm link sqlite-minimal-httpvfs';
+  const install =
+    process.env.SQLITE_INSTALL_CMD ?? "npm link sqlite-minimal-httpvfs";
   const root = process.cwd();
 
   for (const test of list) {
-    if (!(fs.statSync(path.resolve(testDir, test))).isDirectory())
-      continue;
+    if (!fs.statSync(path.resolve(testDir, test)).isDirectory()) continue;
 
-    const karmaPath = path.resolve(testDir, test + '.karma.cjs');
+    const karmaPath = path.resolve(testDir, test + ".karma.cjs");
     let karma = false;
     try {
       fs.statSync(karmaPath);
       karma = true;
-    } catch { /* empty */ }
+    } catch {
+      /* empty */
+    }
 
-    it(test + (karma ? ' (karma)' : ' (node)'), async () => {
+    it(test + (karma ? " (karma)" : " (node)"), async () => {
       try {
         process.chdir(path.resolve(testDir, test));
         try {
-          fs.rmSync('package-lock.json');
-        } catch { /* empty */ }
+          fs.rmSync("package-lock.json");
+        } catch {
+          /* empty */
+        }
         try {
-          fs.rmdirSync('node_modules', { recursive: true });
-        } catch { /* empty */ }
-        execSync('npm install');
+          fs.rmdirSync("node_modules", { recursive: true });
+        } catch {
+          /* empty */
+        }
+        execSync("npm install");
         execSync(install);
-        const env = { ...process.env, CI: 'false' };
+        const env = { ...process.env, CI: "false" };
         if (karma) {
-          execSync('npm run build', { stdio: 'pipe', env });
+          execSync("npm run build", { stdio: "pipe", env });
           process.chdir(root);
           execSync(`karma start ${karmaPath}`, { env });
         } else {
-          execSync('npm test', { env });
+          execSync("npm test", { env });
         }
       } catch (e) {
-        const execErr = e as Error & {stdout: Buffer, stderr: Buffer };
-        if (execErr.stdout)
-          console.error(execErr.stdout.toString());
-        if (execErr.stderr)
-          console.error(execErr.stderr.toString());
+        const execErr = e as Error & { stdout: Buffer; stderr: Buffer };
+        if (execErr.stdout) console.error(execErr.stdout.toString());
+        if (execErr.stderr) console.error(execErr.stderr.toString());
         throw e;
       }
     });

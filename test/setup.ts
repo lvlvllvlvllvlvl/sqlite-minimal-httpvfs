@@ -1,33 +1,42 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // Some quick hacks to make SQLite WASM work in Node.js
 
 /// <reference path='./modules.d.ts' />
-import WebWorker from '@mmomtchev/web-worker';
-import { MessageChannel, MessagePort as MessagePort } from 'worker_threads';
-import { performance } from 'perf_hooks';
+import WebWorker from "@mmomtchev/web-worker";
+import { performance } from "perf_hooks";
+import { MessageChannel, MessagePort } from "worker_threads";
 // Binary version of the classic xmlhttprequest
-import { XMLHttpRequest as _XMLHttpRequest } from '#XMLHttpRequest.cjs';
+import { XMLHttpRequest as _XMLHttpRequest } from "#XMLHttpRequest.cjs";
 
-(globalThis as any).self = globalThis;
-(self as any).location = { href: 'http://localhost/' };
+(globalThis as unknown as { self: typeof globalThis }).self = globalThis;
+(globalThis as unknown as { location: { href: string } }).location = {
+  href: "http://localhost/",
+};
 
 globalThis.Worker = class Worker extends WebWorker {
   constructor(specifier: string, options = {}) {
-    super(specifier, { ...options, type: 'module' });
+    super(specifier, { ...options, type: "module" });
   }
 } as typeof WebWorker;
 
-(globalThis as any).MessagePort = MessagePort;
-(globalThis as any).MessageChannel = MessageChannel;
+(globalThis as unknown as { MessagePort: typeof MessagePort }).MessagePort =
+  MessagePort;
+(
+  globalThis as unknown as { MessageChannel: typeof MessageChannel }
+).MessageChannel = MessageChannel;
 
-(globalThis as any).performance = performance;
+(globalThis as unknown as { performance: typeof performance }).performance =
+  performance;
 
-if (typeof globalThis.XMLHttpRequest === 'undefined') {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).XMLHttpRequest = class XMLHttpRequest extends _XMLHttpRequest {
+if (typeof globalThis.XMLHttpRequest === "undefined") {
+  (
+    globalThis as unknown as { XMLHttpRequest: typeof _XMLHttpRequest }
+  ).XMLHttpRequest = class XMLHttpRequest extends _XMLHttpRequest {
     get response() {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const r = Uint8Array.from((this as any).responseText.split('').map((x: string) => x.charCodeAt(0))).buffer;
+      const r = Uint8Array.from(
+        (this as unknown as { responseText: string }).responseText
+          .split("")
+          .map((x: string) => x.charCodeAt(0)),
+      ).buffer;
       return r;
     }
   };

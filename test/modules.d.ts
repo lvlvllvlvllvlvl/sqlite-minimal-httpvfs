@@ -1,1 +1,1 @@
-declare module '@mmomtchev/web-worker';
+declare module "@mmomtchev/web-worker";

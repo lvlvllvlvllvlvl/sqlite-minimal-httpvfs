@@ -6,7 +6,6 @@ HTTP VFS for SQLite WASM
 [![npm version](https://img.shields.io/npm/v/sqlite-minimal-httpvfs)](https://www.npmjs.com/package/sqlite-minimal-httpvfs)
 [![test](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/test.yml/badge.svg)](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/test.yml)
 
-
 This project is a fork of [@mmomtchev](https://github.com/mmomtchev/)/[sqlite-wasm-http](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs) inspired by [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs).
 
 This fork contains only the vfs, not the wasm distribution or webworker code. Install the vfs into your `@sqlite.org/sqlite-wasm` instance using `installHttpVfs` (shared cache) or `installSyncHttpVfs`.
@@ -38,6 +37,7 @@ You can also check [`repoe webapp`](https://repoe-fork.github.io/webapp/?tab=sql
 ## Page size
 
 It is highly recommended to decrease your SQLite page size to 1024 bytes for maximum performance:
+
 ```
 PRAGMA JOURNAL_MODE = DELETE;
 PRAGMA page_size = 1024;
@@ -59,8 +59,8 @@ This method allows using the raw SQLite interface with the added support of an H
 ### Inside the SQLite worker
 
 ```typescript
-import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { installHttpVfs } from 'sqlite-minimal-httpvfs';
+import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
+import { installHttpVfs } from "sqlite-minimal-httpvfs";
 
 const sqlite3 = await sqlite3InitModule();
 
@@ -69,38 +69,43 @@ self.onmessage = (ev) => {
     // Install the VFS using the channel provided by the main thread
     installHttpVfs(sqlite3, ev.data.httpChannel, ev.data.httpOptions);
   }
-}
+};
 ```
 
 ### In the main thread
 
 ```typescript
-import { createHttpBackend } from 'sqlite-minimal-httpvfs';
+import { createHttpBackend } from "sqlite-minimal-httpvfs";
 
-const remoteURL = 
-  'https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles';
+const remoteURL =
+  "https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles";
 
 // createHttpBackend will autodetect if you can use SharedArrayBuffer or not
 const httpBackend = createHttpBackend({
-  maxPageSize: 4096,    // this is the current default SQLite page size
-  timeout: 10000,       // 10s
-  cacheSize: 4096       // 4 MB
+  maxPageSize: 4096, // this is the current default SQLite page size
+  timeout: 10000, // 10s
+  cacheSize: 4096, // 4 MB
 });
 
 // Create your own worker
-const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL("./worker.js", import.meta.url), {
+  type: "module",
+});
 
 // Multiple DB workers can be created, all sharing the same backend cache
-if (httpBackend.type === 'shared') {
+if (httpBackend.type === "shared") {
   const channel = await httpBackend.createNewChannel();
-  worker.postMessage({ httpChannel: channel, httpOptions: httpBackend.options }, [channel.port]);
+  worker.postMessage(
+    { httpChannel: channel, httpOptions: httpBackend.options },
+    [channel.port],
+  );
 }
 ```
 
 ## Further information
 
-* [The full `sqlite-wasm-http` API](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/integration-tests/docs/API.md)
-* [The SQLite WASM main documentation](https://sqlite.org/wasm/doc/trunk/index.md)
+- [The full `sqlite-wasm-http` API](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/integration-tests/docs/API.md)
+- [The SQLite WASM main documentation](https://sqlite.org/wasm/doc/trunk/index.md)
 
 # Overview
 
@@ -111,8 +116,9 @@ The main drawback of SQLite3 - as it is the case of almost all C/C++ software bu
 Currently, the builtin multithreading of the C/C++ version of SQLite3 is not enabled in the WASM version. This means that the only way to have multiple concurrent connections to one (or more) databases is to run several independent SQLite3 workers.
 
 OPFS and HTTP further complicate that situation - as both are intrinsically asynchronous APIs. This is why the HTTP driver comes in two flavors:
-  * a more modern one, that uses a dedicated HTTP worker thread to run asynchronously all HTTP operations for all SQLite3 workers and implements sharing of the cache between those
-  * and a more compatible one, that runs synchronously all HTTP operations in the SQLite3 thread that invoked them and does not support cache sharing between workers
+
+- a more modern one, that uses a dedicated HTTP worker thread to run asynchronously all HTTP operations for all SQLite3 workers and implements sharing of the cache between those
+- and a more compatible one, that runs synchronously all HTTP operations in the SQLite3 thread that invoked them and does not support cache sharing between workers
 
 If you do not intend to run concurrent queries using multiple workers, both backends will be equivalent to you.
 
@@ -135,11 +141,13 @@ If you open `http://localhost:9000` you will have a `SharedArrayBuffer` environm
 ## Debug output
 
 Browser mode:
+
 ```
 SQLITE_DEBUG=vfs,threads,cache npm run start
 ```
 
 Node.js
+
 ```
 SQLITE_DEBUG=vfs,threads,cache mocha
 ```

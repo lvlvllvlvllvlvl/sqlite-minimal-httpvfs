@@ -2,27 +2,15 @@
   "compilerOptions": {
     "module": "node16",
     "target": "es6",
-    "lib": [
-      "webWorker",
-      "dom"
-    ],
+    "lib": ["webWorker", "dom"],
     "esModuleInterop": true,
     "moduleResolution": "node16",
     "sourceMap": true,
-    "strict": true,
-    "strictNullChecks": false,
     "paths": {
-      "sqlite-minimal-httpvfs": [
-        "./dist"
-      ],
+      "sqlite-minimal-httpvfs": ["./dist"]
     },
-    "baseUrl": "..",
-    "ignoreDeprecations": "6.0",
+    "baseUrl": ".."
   },
-  "include": [
-    "."
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["."],
+  "exclude": ["node_modules"]
 }

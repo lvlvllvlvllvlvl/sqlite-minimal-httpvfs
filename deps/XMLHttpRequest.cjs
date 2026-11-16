@@ -11,21 +11,21 @@
  * @license MIT
  */
 
-var Url = require('url');
-var spawn = require('child_process').spawn;
-var tid = require('worker_threads').threadId;
-var fs = require('fs');
-var crypto = require('crypto');
+var Url = require("url");
+var spawn = require("child_process").spawn;
+var tid = require("worker_threads").threadId;
+var fs = require("fs");
+var crypto = require("crypto");
 
-exports.XMLHttpRequest = function() {
-  'use strict';
+exports.XMLHttpRequest = function () {
+  "use strict";
 
   /**
    * Private variables
    */
   var self = this;
-  var http = require('http');
-  var https = require('https');
+  var http = require("http");
+  var https = require("https");
 
   // Holds http.js objects
   var request;
@@ -40,8 +40,8 @@ exports.XMLHttpRequest = function() {
 
   // Set some default headers
   var defaultHeaders = {
-    'User-Agent': 'node-XMLHttpRequest',
-    'Accept': '*/*',
+    "User-Agent": "node-XMLHttpRequest",
+    Accept: "*/*",
   };
 
   var headers = {};
@@ -51,34 +51,30 @@ exports.XMLHttpRequest = function() {
   // The following are allowed but banned in the spec:
   // * user-agent
   var forbiddenRequestHeaders = [
-    'accept-charset',
-    'accept-encoding',
-    'access-control-request-headers',
-    'access-control-request-method',
-    'connection',
-    'content-length',
-    'content-transfer-encoding',
-    'cookie',
-    'cookie2',
-    'date',
-    'expect',
-    'host',
-    'keep-alive',
-    'origin',
-    'referer',
-    'te',
-    'trailer',
-    'transfer-encoding',
-    'upgrade',
-    'via'
+    "accept-charset",
+    "accept-encoding",
+    "access-control-request-headers",
+    "access-control-request-method",
+    "connection",
+    "content-length",
+    "content-transfer-encoding",
+    "cookie",
+    "cookie2",
+    "date",
+    "expect",
+    "host",
+    "keep-alive",
+    "origin",
+    "referer",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    "via",
   ];
 
   // These request methods are not allowed
-  var forbiddenRequestMethods = [
-    'TRACE',
-    'TRACK',
-    'CONNECT'
-  ];
+  var forbiddenRequestMethods = ["TRACE", "TRACK", "CONNECT"];
 
   // Send flag
   var sendFlag = false;
@@ -109,11 +105,11 @@ exports.XMLHttpRequest = function() {
   this.onreadystatechange = null;
 
   // Result & response
-  this.responseText = '';
-  this.responseXML = '';
+  this.responseText = "";
+  this.responseXML = "";
   this.status = null;
   this.statusText = null;
-  
+
   // Whether cross-site Access-Control requests should be made using
   // credentials such as cookies or authorization headers
   this.withCredentials = false;
@@ -128,8 +124,11 @@ exports.XMLHttpRequest = function() {
    * @param string header Header to validate
    * @return boolean False if not allowed, otherwise true
    */
-  var isAllowedHttpHeader = function(header) {
-    return disableHeaderCheck || (header && forbiddenRequestHeaders.indexOf(header.toLowerCase()) === -1);
+  var isAllowedHttpHeader = function (header) {
+    return (
+      disableHeaderCheck ||
+      (header && forbiddenRequestHeaders.indexOf(header.toLowerCase()) === -1)
+    );
   };
 
   /**
@@ -138,8 +137,8 @@ exports.XMLHttpRequest = function() {
    * @param string method Request method to validate
    * @return boolean False if not allowed, otherwise true
    */
-  var isAllowedHttpMethod = function(method) {
-    return (method && forbiddenRequestMethods.indexOf(method) === -1);
+  var isAllowedHttpMethod = function (method) {
+    return method && forbiddenRequestMethods.indexOf(method) === -1;
   };
 
   /**
@@ -155,21 +154,21 @@ exports.XMLHttpRequest = function() {
    * @param string user Username for basic authentication (optional)
    * @param string password Password for basic authentication (optional)
    */
-  this.open = function(method, url, async, user, password) {
+  this.open = function (method, url, async, user, password) {
     this.abort();
     errorFlag = false;
 
     // Check for valid request method
     if (!isAllowedHttpMethod(method)) {
-      throw new Error('SecurityError: Request method not allowed');
+      throw new Error("SecurityError: Request method not allowed");
     }
 
     settings = {
-      'method': method,
-      'url': url.toString(),
-      'async': (typeof async !== 'boolean' ? true : async),
-      'user': user || null,
-      'password': password || null
+      method: method,
+      url: url.toString(),
+      async: typeof async !== "boolean" ? true : async,
+      user: user || null,
+      password: password || null,
     };
 
     setState(this.OPENED);
@@ -181,7 +180,7 @@ exports.XMLHttpRequest = function() {
    *
    * @param boolean state Enable or disable header checking.
    */
-  this.setDisableHeaderCheck = function(state) {
+  this.setDisableHeaderCheck = function (state) {
     disableHeaderCheck = state;
   };
 
@@ -191,20 +190,22 @@ exports.XMLHttpRequest = function() {
    * @param string header Header name
    * @param string value Header value
    */
-  this.setRequestHeader = function(header, value) {
+  this.setRequestHeader = function (header, value) {
     if (this.readyState !== this.OPENED) {
-      throw new Error('INVALID_STATE_ERR: setRequestHeader can only be called when state is OPEN');
+      throw new Error(
+        "INVALID_STATE_ERR: setRequestHeader can only be called when state is OPEN",
+      );
     }
     if (!isAllowedHttpHeader(header)) {
       console.warn('Refused to set unsafe header "' + header + '"');
       return;
     }
     if (sendFlag) {
-      throw new Error('INVALID_STATE_ERR: send flag is true');
+      throw new Error("INVALID_STATE_ERR: send flag is true");
     }
     header = headersCase[header.toLowerCase()] || header;
     headersCase[header.toLowerCase()] = header;
-    headers[header] = headers[header] ? headers[header] + ', ' + value : value;
+    headers[header] = headers[header] ? headers[header] + ", " + value : value;
   };
 
   /**
@@ -213,13 +214,14 @@ exports.XMLHttpRequest = function() {
    * @param string header Name of header to get.
    * @return string Text of the header or null if it doesn't exist.
    */
-  this.getResponseHeader = function(header) {
-    if (typeof header === 'string'
-      && this.readyState > this.OPENED
-      && response
-      && response.headers
-      && response.headers[header.toLowerCase()]
-      && !errorFlag
+  this.getResponseHeader = function (header) {
+    if (
+      typeof header === "string" &&
+      this.readyState > this.OPENED &&
+      response &&
+      response.headers &&
+      response.headers[header.toLowerCase()] &&
+      !errorFlag
     ) {
       return response.headers[header.toLowerCase()];
     }
@@ -232,16 +234,16 @@ exports.XMLHttpRequest = function() {
    *
    * @return string A string with all response headers separated by CR+LF
    */
-  this.getAllResponseHeaders = function() {
+  this.getAllResponseHeaders = function () {
     if (this.readyState < this.HEADERS_RECEIVED || errorFlag) {
-      return '';
+      return "";
     }
-    var result = '';
+    var result = "";
 
     for (var i in response.headers) {
       // Cookie headers are excluded
-      if (i !== 'set-cookie' && i !== 'set-cookie2') {
-        result += i + ': ' + response.headers[i] + '\r\n';
+      if (i !== "set-cookie" && i !== "set-cookie2") {
+        result += i + ": " + response.headers[i] + "\r\n";
       }
     }
     return result.substr(0, result.length - 2);
@@ -253,12 +255,12 @@ exports.XMLHttpRequest = function() {
    * @param string name Name of header to get
    * @return string Returns the request header or empty string if not set
    */
-  this.getRequestHeader = function(name) {
-    if (typeof name === 'string' && headersCase[name.toLowerCase()]) {
+  this.getRequestHeader = function (name) {
+    if (typeof name === "string" && headersCase[name.toLowerCase()]) {
       return headers[headersCase[name.toLowerCase()]];
     }
 
-    return '';
+    return "";
   };
 
   /**
@@ -266,49 +268,52 @@ exports.XMLHttpRequest = function() {
    *
    * @param string data Optional data to send as request body.
    */
-  this.send = function(data) {
+  this.send = function (data) {
     if (this.readyState !== this.OPENED) {
-      throw new Error('INVALID_STATE_ERR: connection must be opened before send() is called');
+      throw new Error(
+        "INVALID_STATE_ERR: connection must be opened before send() is called",
+      );
     }
 
     if (sendFlag) {
-      throw new Error('INVALID_STATE_ERR: send has already been called');
+      throw new Error("INVALID_STATE_ERR: send has already been called");
     }
 
-    var ssl = false, local = false;
+    var ssl = false,
+      local = false;
     var url = Url.parse(settings.url);
     var host;
     // Determine the server
     switch (url.protocol) {
-      case 'https:':
+      case "https:":
         ssl = true;
-        // SSL & non-SSL both need host, no break here.
-      case 'http:':
+      // SSL & non-SSL both need host, no break here.
+      case "http:":
         host = url.hostname;
         break;
 
-      case 'file:':
+      case "file:":
         local = true;
         break;
 
       case undefined:
       case null:
-      case '':
-        host = 'localhost';
+      case "":
+        host = "localhost";
         break;
 
       default:
-        throw new Error('Protocol not supported.');
+        throw new Error("Protocol not supported.");
     }
 
     // Load files off the local filesystem (file://)
     if (local) {
-      if (settings.method !== 'GET') {
-        throw new Error('XMLHttpRequest: Only GET method is supported');
+      if (settings.method !== "GET") {
+        throw new Error("XMLHttpRequest: Only GET method is supported");
       }
 
       if (settings.async) {
-        fs.readFile(url.pathname, 'binary', function(error, data) {
+        fs.readFile(url.pathname, "binary", function (error, data) {
           if (error) {
             self.handleError(error);
           } else {
@@ -319,10 +324,10 @@ exports.XMLHttpRequest = function() {
         });
       } else {
         try {
-          this.responseText = fs.readFileSync(url.pathname, 'binary');
+          this.responseText = fs.readFileSync(url.pathname, "binary");
           this.status = 200;
           setState(self.DONE);
-        } catch(e) {
+        } catch (e) {
           this.handleError(e);
         }
       }
@@ -334,7 +339,7 @@ exports.XMLHttpRequest = function() {
     // to use http://localhost:port/path
     var port = url.port || (ssl ? 443 : 80);
     // Add query string if one is used
-    var uri = url.pathname + (url.search ? url.search : '');
+    var uri = url.pathname + (url.search ? url.search : "");
 
     // Set the defaults if they haven't been set
     for (var name in defaultHeaders) {
@@ -346,31 +351,33 @@ exports.XMLHttpRequest = function() {
     // Set the Host header or the server may reject the request
     headers.Host = host;
     if (!((ssl && port === 443) || port === 80)) {
-      headers.Host += ':' + url.port;
+      headers.Host += ":" + url.port;
     }
 
     // Set Basic Auth if necessary
     if (settings.user) {
-      if (typeof settings.password === 'undefined') {
-        settings.password = '';
+      if (typeof settings.password === "undefined") {
+        settings.password = "";
       }
-      var authBuf = new Buffer(settings.user + ':' + settings.password);
-      headers.Authorization = 'Basic ' + authBuf.toString('base64');
+      var authBuf = new Buffer(settings.user + ":" + settings.password);
+      headers.Authorization = "Basic " + authBuf.toString("base64");
     }
 
     // Set content length header
-    if (settings.method === 'GET' || settings.method === 'HEAD') {
+    if (settings.method === "GET" || settings.method === "HEAD") {
       data = null;
     } else if (data) {
-      headers['Content-Length'] = Buffer.isBuffer(data) ? data.length : Buffer.byteLength(data);
+      headers["Content-Length"] = Buffer.isBuffer(data)
+        ? data.length
+        : Buffer.byteLength(data);
 
-      if (!headers['Content-Type']) {
-        headers['Content-Type'] = 'text/plain;charset=UTF-8';
+      if (!headers["Content-Type"]) {
+        headers["Content-Type"] = "text/plain;charset=UTF-8";
       }
-    } else if (settings.method === 'POST') {
+    } else if (settings.method === "POST") {
       // For a post with no data set Content-Length: 0.
       // This is required by buggy servers that don't meet the specs.
-      headers['Content-Length'] = 0;
+      headers["Content-Length"] = 0;
     }
 
     var options = {
@@ -380,7 +387,7 @@ exports.XMLHttpRequest = function() {
       method: settings.method,
       headers: headers,
       agent: false,
-      withCredentials: self.withCredentials
+      withCredentials: self.withCredentials,
     };
 
     // Reset error flag
@@ -395,7 +402,7 @@ exports.XMLHttpRequest = function() {
       sendFlag = true;
 
       // As per spec, this is called here for historical reasons.
-      self.dispatchEvent('readystatechange');
+      self.dispatchEvent("readystatechange");
 
       // Handler for the response
       var responseHandler = function responseHandler(resp) {
@@ -404,7 +411,12 @@ exports.XMLHttpRequest = function() {
         response = resp;
         // Check for redirect
         // @TODO Prevent looped redirects
-        if (response.statusCode === 301 || response.statusCode === 302 || response.statusCode === 303 || response.statusCode === 307) {
+        if (
+          response.statusCode === 301 ||
+          response.statusCode === 302 ||
+          response.statusCode === 303 ||
+          response.statusCode === 307
+        ) {
           // Change URL to the redirect location
           settings.url = response.headers.location;
           var url = Url.parse(settings.url);
@@ -415,24 +427,27 @@ exports.XMLHttpRequest = function() {
             hostname: url.hostname,
             port: url.port,
             path: url.path,
-            method: response.statusCode === 303 ? 'GET' : settings.method,
+            method: response.statusCode === 303 ? "GET" : settings.method,
             headers: headers,
-            withCredentials: self.withCredentials
+            withCredentials: self.withCredentials,
           };
 
           // Issue the new request
-          request = doRequest(newOptions, responseHandler).on('error', errorHandler);
+          request = doRequest(newOptions, responseHandler).on(
+            "error",
+            errorHandler,
+          );
           request.end();
           // @TODO Check if an XHR event needs to be fired here
           return;
         }
 
-        response.setEncoding('binary');
+        response.setEncoding("binary");
 
         setState(self.HEADERS_RECEIVED);
         self.status = response.statusCode;
 
-        response.on('data', function(chunk) {
+        response.on("data", function (chunk) {
           // Make sure there's some data
           if (chunk) {
             self.responseText += chunk;
@@ -443,7 +458,7 @@ exports.XMLHttpRequest = function() {
           }
         });
 
-        response.on('end', function() {
+        response.on("end", function () {
           if (sendFlag) {
             // Discard the end event if the connection has been aborted
             setState(self.DONE);
@@ -451,7 +466,7 @@ exports.XMLHttpRequest = function() {
           }
         });
 
-        response.on('error', function(error) {
+        response.on("error", function (error) {
           self.handleError(error);
         });
       };
@@ -462,7 +477,7 @@ exports.XMLHttpRequest = function() {
       };
 
       // Create the request
-      request = doRequest(options, responseHandler).on('error', errorHandler);
+      request = doRequest(options, responseHandler).on("error", errorHandler);
 
       // Node 0.4 and later won't accept empty data. Make sure it's needed.
       if (data) {
@@ -471,44 +486,76 @@ exports.XMLHttpRequest = function() {
 
       request.end();
 
-      self.dispatchEvent('loadstart');
-    } else { // Synchronous
+      self.dispatchEvent("loadstart");
+    } else {
+      // Synchronous
       // Create a temporary file for communication with the other Node process
-      var contentFile = '.node-xmlhttprequest-content-'
-        + process.pid + '-' + tid + '-' + crypto.randomBytes(8).toString('hex');
-      var syncFile = '.node-xmlhttprequest-sync-'
-        + process.pid + '-' + tid + '-' + crypto.randomBytes(8).toString('hex');
-      fs.writeFileSync(syncFile, '', 'binary');
+      var contentFile =
+        ".node-xmlhttprequest-content-" +
+        process.pid +
+        "-" +
+        tid +
+        "-" +
+        crypto.randomBytes(8).toString("hex");
+      var syncFile =
+        ".node-xmlhttprequest-sync-" +
+        process.pid +
+        "-" +
+        tid +
+        "-" +
+        crypto.randomBytes(8).toString("hex");
+      fs.writeFileSync(syncFile, "", "binary");
       // The async request the other Node process executes
-      var execString = 'var http = require(\'http\'), https = require(\'https\'), fs = require(\'fs\');'
-        + 'var doRequest = http' + (ssl ? 's' : '') + '.request;'
-        + 'var options = ' + JSON.stringify(options) + ';'
-        + 'var responseText = \'\';'
-        + 'var req = doRequest(options, function(response) {'
-        + 'response.setEncoding(\'binary\');'
-        + 'response.on(\'data\', function(chunk) {'
-        + '  responseText += chunk;'
-        + '});'
-        + 'response.on(\'end\', function() {'
-        + 'fs.writeFileSync(\'' + contentFile + '\', JSON.stringify({err: null, data: {statusCode: response.statusCode, headers: response.headers, text: responseText}}), \'binary\');'
-        + 'fs.unlinkSync(\'' + syncFile + '\');'
-        + '});'
-        + 'response.on(\'error\', function(error) {'
-        + 'fs.writeFileSync(\'' + contentFile + '\', JSON.stringify({err: error}), \'binary\');'
-        + 'fs.unlinkSync(\'' + syncFile + '\');'
-        + '});'
-        + '}).on(\'error\', function(error) {'
-        + 'fs.writeFileSync(\'' + contentFile + '\', JSON.stringify({err: error}), \'binary\');'
-        + 'fs.unlinkSync(\'' + syncFile + '\');'
-        + '});'
-        + (data ? 'req.write(\'' + JSON.stringify(data).slice(1,-1).replace(/'/g, '\\\'') + '\');':'')
-        + 'req.end();';
+      var execString =
+        "var http = require('http'), https = require('https'), fs = require('fs');" +
+        "var doRequest = http" +
+        (ssl ? "s" : "") +
+        ".request;" +
+        "var options = " +
+        JSON.stringify(options) +
+        ";" +
+        "var responseText = '';" +
+        "var req = doRequest(options, function(response) {" +
+        "response.setEncoding('binary');" +
+        "response.on('data', function(chunk) {" +
+        "  responseText += chunk;" +
+        "});" +
+        "response.on('end', function() {" +
+        "fs.writeFileSync('" +
+        contentFile +
+        "', JSON.stringify({err: null, data: {statusCode: response.statusCode, headers: response.headers, text: responseText}}), 'binary');" +
+        "fs.unlinkSync('" +
+        syncFile +
+        "');" +
+        "});" +
+        "response.on('error', function(error) {" +
+        "fs.writeFileSync('" +
+        contentFile +
+        "', JSON.stringify({err: error}), 'binary');" +
+        "fs.unlinkSync('" +
+        syncFile +
+        "');" +
+        "});" +
+        "}).on('error', function(error) {" +
+        "fs.writeFileSync('" +
+        contentFile +
+        "', JSON.stringify({err: error}), 'binary');" +
+        "fs.unlinkSync('" +
+        syncFile +
+        "');" +
+        "});" +
+        (data
+          ? "req.write('" +
+            JSON.stringify(data).slice(1, -1).replace(/'/g, "\\'") +
+            "');"
+          : "") +
+        "req.end();";
       // Start the other Node Process, executing this string
-      var syncProc = spawn(process.argv[0], ['-e', execString]);
-      while(fs.existsSync(syncFile)) {
+      var syncProc = spawn(process.argv[0], ["-e", execString]);
+      while (fs.existsSync(syncFile)) {
         // Wait while the sync file is empty
       }
-      var resp = JSON.parse(fs.readFileSync(contentFile, 'binary'));
+      var resp = JSON.parse(fs.readFileSync(contentFile, "binary"));
       // Kill the child process once the file has data
       syncProc.stdin.end();
       // Remove the temporary file
@@ -528,19 +575,19 @@ exports.XMLHttpRequest = function() {
   /**
    * Called when an error is encountered to deal with it.
    */
-  this.handleError = function(error) {
+  this.handleError = function (error) {
     this.status = 0;
     this.statusText = error;
     this.responseText = error.stack;
     errorFlag = true;
     setState(this.DONE);
-    this.dispatchEvent('error');
+    this.dispatchEvent("error");
   };
 
   /**
    * Aborts a request.
    */
-  this.abort = function() {
+  this.abort = function () {
     if (request) {
       request.abort();
       request = null;
@@ -548,25 +595,27 @@ exports.XMLHttpRequest = function() {
 
     headers = defaultHeaders;
     this.status = 0;
-    this.responseText = '';
-    this.responseXML = '';
+    this.responseText = "";
+    this.responseXML = "";
 
     errorFlag = true;
 
-    if (this.readyState !== this.UNSENT
-        && (this.readyState !== this.OPENED || sendFlag)
-        && this.readyState !== this.DONE) {
+    if (
+      this.readyState !== this.UNSENT &&
+      (this.readyState !== this.OPENED || sendFlag) &&
+      this.readyState !== this.DONE
+    ) {
       sendFlag = false;
       setState(this.DONE);
     }
     this.readyState = this.UNSENT;
-    this.dispatchEvent('abort');
+    this.dispatchEvent("abort");
   };
 
   /**
    * Adds an event listener. Preferred method of binding to events.
    */
-  this.addEventListener = function(event, callback) {
+  this.addEventListener = function (event, callback) {
     if (!(event in listeners)) {
       listeners[event] = [];
     }
@@ -578,10 +627,10 @@ exports.XMLHttpRequest = function() {
    * Remove an event callback that has already been bound.
    * Only works on the matching funciton, cannot be a copy.
    */
-  this.removeEventListener = function(event, callback) {
+  this.removeEventListener = function (event, callback) {
     if (event in listeners) {
       // Filter will return a new array with the callback removed
-      listeners[event] = listeners[event].filter(function(ev) {
+      listeners[event] = listeners[event].filter(function (ev) {
         return ev !== callback;
       });
     }
@@ -590,9 +639,9 @@ exports.XMLHttpRequest = function() {
   /**
    * Dispatch any events, including both "on" methods and events attached using addEventListener.
    */
-  this.dispatchEvent = function(event) {
-    if (typeof self['on' + event] === 'function') {
-      self['on' + event]();
+  this.dispatchEvent = function (event) {
+    if (typeof self["on" + event] === "function") {
+      self["on" + event]();
     }
     if (event in listeners) {
       for (var i = 0, len = listeners[event].length; i < len; i++) {
@@ -606,18 +655,22 @@ exports.XMLHttpRequest = function() {
    *
    * @param int state New state
    */
-  var setState = function(state) {
+  var setState = function (state) {
     if (state == self.LOADING || self.readyState !== state) {
       self.readyState = state;
 
-      if (settings.async || self.readyState < self.OPENED || self.readyState === self.DONE) {
-        self.dispatchEvent('readystatechange');
+      if (
+        settings.async ||
+        self.readyState < self.OPENED ||
+        self.readyState === self.DONE
+      ) {
+        self.dispatchEvent("readystatechange");
       }
 
       if (self.readyState === self.DONE && !errorFlag) {
-        self.dispatchEvent('load');
+        self.dispatchEvent("load");
         // @TODO figure out InspectorInstrumentation::didLoadXHR(cookie)
-        self.dispatchEvent('loadend');
+        self.dispatchEvent("loadend");
       }
     }
   };

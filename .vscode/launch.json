@@ -15,9 +15,7 @@
       "type": "node",
       "request": "launch",
       "name": "Launch mocha",
-      "skipFiles": [
-        "<node_internals>/**"
-      ],
+      "skipFiles": ["<node_internals>/**"],
       "env": {
         "NODE_OPTIONS": "--loader tsx"
       },

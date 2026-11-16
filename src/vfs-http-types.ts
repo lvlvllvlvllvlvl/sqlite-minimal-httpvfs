@@ -21,7 +21,7 @@ export interface Options {
   /**
    * Force the type of backend
    */
-  backendType?: 'sync' | 'shared';
+  backendType?: "sync" | "shared";
   /**
    * Optional file size in bytes
    * If provided, the initial HEAD request will be skipped
@@ -33,7 +33,7 @@ export const defaultOptions = {
   timeout: 20000,
   maxPageSize: 4096,
   cacheSize: 1024,
-  headers: {} as Record<string, string>
+  headers: {} as Record<string, string>,
 };
 
 export interface BackendChannel {
@@ -45,7 +45,7 @@ export interface Backend {
   /**
    * The backend type
    */
-  type: 'shared' | 'sync',
+  type: "shared" | "sync";
   /**
    * @private
    */
@@ -68,7 +68,7 @@ export interface Backend {
   options?: Options;
 }
 
-export type Operation = 'xOpen' | 'xAccess' | 'xRead' | 'xFilesize';
+export type Operation = "xOpen" | "xAccess" | "xRead" | "xFilesize";
 export interface Message {
   msg: Operation;
   url: string;
@@ -80,19 +80,24 @@ export interface Message {
 // These must be different from any SQLite CAPI codes
 export enum SYNC {
   WORKMSG = 0xffffff,
-  HANDSHAKE = 0xfffffe
+  HANDSHAKE = 0xfffffe,
 }
 
 declare const SQLITE_DEBUG: string[];
-const debugOptions = (typeof SQLITE_DEBUG !== 'undefined' && SQLITE_DEBUG) ||
-  (typeof process !== 'undefined' && typeof process?.env?.SQLITE_DEBUG !== 'undefined' && process.env.SQLITE_DEBUG) ||
-  '';
+const debugOptions =
+  (typeof SQLITE_DEBUG !== "undefined" && SQLITE_DEBUG) ||
+  (typeof process !== "undefined" &&
+    typeof process?.env?.SQLITE_DEBUG !== "undefined" &&
+    process.env.SQLITE_DEBUG) ||
+  "";
 
-export const debugSys = ['threads', 'vfs', 'cache', 'http'] as const;
-export const debug = {} as Record<typeof debugSys[number], (...args: unknown[]) => void>;
+export const debugSys = ["threads", "vfs", "cache", "http"] as const;
+export const debug = {} as Record<
+  (typeof debugSys)[number],
+  (...args: unknown[]) => void
+>;
 for (const d of debugSys) {
-  debug[d] = debugOptions.includes(d) ?
-    console.debug.bind(console) :
-    () => undefined;
+  debug[d] = debugOptions.includes(d)
+    ? console.debug.bind(console)
+    : () => undefined;
 }
-
