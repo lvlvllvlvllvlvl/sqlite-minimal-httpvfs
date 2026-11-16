@@ -1,5 +1,5 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { installHttpVfs } from 'sqlite-http-vfs';
+import { installHttpVfs } from 'sqlite-minimal-httpvfs';
 
 sqlite3InitModule().then((sqlite3) => {
   console.log('SQLite3 initialized in worker');

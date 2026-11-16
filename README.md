@@ -1,34 +1,23 @@
-# sqlite-http-vfs
+# sqlite-minimal-httpvfs
 
-SQLite WASM with HTTP VFS
+HTTP VFS for SQLite WASM
 
-[![License: ISC](https://img.shields.io/github/license/mmomtchev/sqlite-wasm-http)](https://github.com/mmomtchev/sqlite-wasm-http/blob/main/LICENSE)
-[![Node.js CI](https://github.com/mmomtchev/sqlite-wasm-http/actions/workflows/node.js.yml/badge.svg)](https://github.com/mmomtchev/sqlite-wasm-http/actions/workflows/node.js.yml)
-[![codecov](https://codecov.io/gh/mmomtchev/sqlite-wasm-http/branch/main/graph/badge.svg?token=SLQOP9XTEV)](https://codecov.io/gh/mmomtchev/sqlite-wasm-http)
+[![License: ISC](https://img.shields.io/github/license/lvlvllvlvllvlvl/sqlite-minimal-httpvfs)](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/main/LICENSE)
+[![Node.js CI](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/node.js.yml/badge.svg)](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/node.js.yml)
+[![codecov](https://codecov.io/gh/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/branch/main/graph/badge.svg?token=SLQOP9XTEV)](https://codecov.io/gh/lvlvllvlvllvlvl/sqlite-minimal-httpvfs)
 
 
-This project is inspired by [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs) but uses the new official SQLite WASM distribution. It is a modernized version that uses Vite for building and development, and requires `@sqlite.org/sqlite-wasm` as a peer dependency.
+This project is a fork of [@mmomtchev](https://github.com/mmomtchev/)/[sqlite-wasm-http](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs) inspired by [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs).
 
-It includes a number of improvements over the first version:
-* Based upon what will probably be the industry reference (backed by SQLite and Google)
-* Supports multiple concurrent connections to the same database with shared cache
+This fork contains only the vfs, not the wasm distribution or webworker code. Install the vfs into your `@sqlite.org/sqlite-wasm` instance using `installHttpVfs` (shared cache) or `installSyncHttpVfs`.
 
-  The shared cache version uses `SharedArrayBuffer` which requires that the server hosting the JS code sends [`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers](https://web.dev/coop-coep/) (aka CORS 2).
+The shared cache version uses `SharedArrayBuffer` which requires that the server hosting the JS code sends [`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers](https://web.dev/coop-coep/) (aka CORS 2).
 
-* Simplified fall-back version without support for sharing cache between worker threads that does not require `SharedArrayBuffer`
-* Aims to support all bundlers out-of-the-box without special configuration
-
-You can see a [live demo of the shared cache version here](https://sqlite-wasm-http.momtchev.com/).
-
-The [Github Pages live demo](https://mmomtchev.github.io/sqlite-wasm-http/) uses the sync backend since as of February 2024 Github Pages still does not support cross-origin isolation (please, [upvote](https://github.com/orgs/community/discussions/13309)).
+The [Github Pages live demo](https://lvlvllvlvllvlvl.github.io/sqlite-minimal-httpvfs/) uses the sync backend since as of February 2024 Github Pages still does not support cross-origin isolation (please, [upvote](https://github.com/orgs/community/discussions/13309)).
 
 Ony ES6 module mode is supported at the moment, CommonJS is not supported and this includes TypeScript transpiled to CommonJS - you have to transpile to ES6 in order to use this module.
 
-You can check [test/integration](https://github.com/mmomtchev/sqlite-wasm-http/blob/main/test/integration) for examples for the various environments that are currently tested and supported.
-
-Node.js is fully supported but requires `web-worker` and `fetch` available in Node.js 18.x+.
-
-If you intend to use Node.js only for bundling without using SQLite in a standalone application, then the minimum required version is Node.js 16.x.
+You can check [test/integration](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/main/test/integration) for examples for the various environments that are currently tested and supported.
 
 # Status
 
@@ -37,14 +26,14 @@ Experimental
 ## Installation
 
 ```bash
-npm install sqlite-http-vfs @sqlite.org/sqlite-wasm
+npm install sqlite-minimal-httpvfs @sqlite.org/sqlite-wasm
 ```
 
 Note that `@sqlite.org/sqlite-wasm` is a peer dependency and must be installed separately.
 
 If you are not already familiar with [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs), there is a brief presentation in the [Overview](#Overview) section.
 
-You can also check [`ol-mbtiles`](https://github.com/mmomtchev/ol-mbtiles) for an example project that uses this library - it implements remote rendering of HTTP-hosted `.mbtiles` in OpenLayers.
+You can also check [`repoe webapp`](https://repoe-fork.github.io/webapp/?tab=sql) for an example project that uses this library.
 
 ## Page size
 
@@ -71,7 +60,7 @@ This method allows using the raw SQLite interface with the added support of an H
 
 ```typescript
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { installHttpVfs } from 'sqlite-http-vfs';
+import { installHttpVfs } from 'sqlite-minimal-httpvfs';
 
 const sqlite3 = await sqlite3InitModule();
 
@@ -86,7 +75,7 @@ self.onmessage = (ev) => {
 ### In the main thread
 
 ```typescript
-import { createHttpBackend } from 'sqlite-http-vfs';
+import { createHttpBackend } from 'sqlite-minimal-httpvfs';
 
 const remoteURL = 
   'https://velivole.b-cdn.net/maptiler-osm-2017-07-03-v3.6.1-europe.mbtiles';
@@ -110,7 +99,7 @@ if (httpBackend.type === 'shared') {
 
 ## Further information
 
-* [The full `sqlite-wasm-http` API](https://github.com/mmomtchev/sqlite-wasm-http/blob/integration-tests/docs/API.md)
+* [The full `sqlite-wasm-http` API](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/integration-tests/docs/API.md)
 * [The SQLite WASM main documentation](https://sqlite.org/wasm/doc/trunk/index.md)
 
 # Overview
@@ -127,35 +116,13 @@ OPFS and HTTP further complicate that situation - as both are intrinsically asyn
 
 If you do not intend to run concurrent queries using multiple workers, both backends will be equivalent to you.
 
-The driver is smart enough to select the appropriate backend according to whether `SharedArrayBuffer` is available or not.
-
-# Will write access ever be possible?
-
-Short answer: Maybe, in some cases.
-
-Long answer: It won't have the same universal support as read-only access though. There is a `Content-Range` header for HTTP bodies - that is used in the response of an HTTP `GET` request that carries a `Range` header. The RFC does not say anything about this header being used for `PUT` requests. Most web server do not support it. Apache does support it if the WebDAV extensions are enabled. Maybe other servers support in specific configurations too. Support on public infrastructure servers, especially the low-cost ones, will likely be very rare.
-
 # Performance
 
 ## Prefetching and code-splitting
 
 This module has been designed for being bundled with a modern web bundler - which should correctly identify the chunks to be shared between main and the workers.
 
-Also, if you bundler supports preloading, preloading the WASM chunk can greatly improve the initial loading times. You should check [`webpack.config.cjs`](https://github.com/mmomtchev/sqlite-wasm-http/blob/main/webpack.config.cjs) for an example that uses preloading.
-
-## Apache `httpd` configuration fragment
-
-These are all the options required for maximum performance:
-
-```
-Header always append Cross-Origin-Embedder-Policy "require-corp"
-Header always append Cross-Origin-Opener-Policy: "same-origin"
-AddOutputFilterByType DEFLATE application/wasm
-```
-
-They must be set on the origin - the main entry point as it is displayed in the user's URL bar. When using an `iframe`, the `iframe` must have them **as well as all of its parents up to the origin**, as well as the special `iframe` attribute: `<iframe allow="cross-origin-isolated">`.
-
-Be careful as depending on the Apache version and its default configuration, setting `AddOutputFilterByType` in a `VirtualHost` might override (instead of extending) the default compression configuration.
+Also, if you bundler supports preloading, preloading the WASM chunk can greatly improve the initial loading times. You should check [`webpack.config.cjs`](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/main/webpack.config.cjs) for an example that uses preloading.
 
 # Developer mode
 
@@ -179,7 +146,7 @@ SQLITE_DEBUG=vfs,threads,cache mocha
 
 # Overview
 
-[![Overview](https://raw.githubusercontent.com/mmomtchev/sqlite-wasm-http/main/docs/overview.png)](https://github.com/mmomtchev/sqlite-wasm-http/blob/main/docs/overview.png)
+[![Overview](https://raw.githubusercontent.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/main/docs/overview.png)](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/main/docs/overview.png)
 
 # Copyright
 

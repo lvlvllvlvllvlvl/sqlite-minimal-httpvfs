@@ -9,7 +9,7 @@ describe('integration tests', () => {
   const testDir = path.resolve(dirname, '..', 'integration');
   const list = fs.readdirSync(testDir);
 
-  const install = process.env.SQLITE_INSTALL_CMD ?? 'npm link sqlite-http-vfs';
+  const install = process.env.SQLITE_INSTALL_CMD ?? 'npm link sqlite-minimal-httpvfs';
   const root = process.cwd();
 
   for (const test of list) {

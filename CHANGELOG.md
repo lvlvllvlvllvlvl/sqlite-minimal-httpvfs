@@ -1,6 +1,6 @@
-## 1.3.0 2026-08-13
+## 2.0.0 2026-08-13
 
-- Rename project to `sqlite-http-vfs`
+- Rename fork to `sqlite-minimal-httpvfs`
 - Modernize project to use `vite` for building and development
 - Use `@sqlite.org/sqlite-wasm` as a peer dependency instead of bundling it
 - Support skipping the initial `HEAD` request by passing `maxFileSize` in options

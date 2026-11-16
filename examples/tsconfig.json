@@ -12,7 +12,7 @@
     "strict": true,
     "strictNullChecks": false,
     "paths": {
-      "sqlite-http-vfs": [
+      "sqlite-minimal-httpvfs": [
         "./dist"
       ],
     },

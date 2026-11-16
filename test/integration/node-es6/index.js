@@ -1,5 +1,5 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { installHttpVfs, createHttpBackend } from 'sqlite-http-vfs';
+import { installHttpVfs, createHttpBackend } from 'sqlite-minimal-httpvfs';
 
 import './setup.js';
 

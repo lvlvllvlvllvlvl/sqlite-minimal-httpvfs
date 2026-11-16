@@ -1,4 +1,4 @@
-import { createHttpBackend } from 'sqlite-http-vfs';
+import { createHttpBackend } from 'sqlite-minimal-httpvfs';
 
 const pacman = new URL('./pacman.svg', import.meta.url);
 

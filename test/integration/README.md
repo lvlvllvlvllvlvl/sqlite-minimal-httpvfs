@@ -1,6 +1,6 @@
 # Integration tests
 
-This directory contains the integration tests which can also be used as example configurations for setting up an environment with `sqlite-http-vfs`.
+This directory contains the integration tests which can also be used as example configurations for setting up an environment with `sqlite-minimal-httpvfs`.
 
 **Ignore the `.karma.cjs` files which contain the configuration needed to run the resulting bundles in [Karma](https://karma-runner.github.io/latest/index.html).**
 

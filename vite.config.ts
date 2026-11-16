@@ -19,7 +19,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      'sqlite-http-vfs': resolve(__dirname, 'src/index.ts'),
+      'sqlite-minimal-httpvfs': resolve(__dirname, 'src/index.ts'),
       '#XMLHttpRequest.cjs': resolve(__dirname, 'deps/XMLHttpRequest-stub.js'),
     },
   },
