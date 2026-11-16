@@ -1,9 +1,9 @@
 // Some quick hacks to make SQLite WASM work in Node.js
 
+import { performance } from "node:perf_hooks";
+import { MessageChannel, MessagePort } from "node:worker_threads";
 /// <reference path='./modules.d.ts' />
 import WebWorker from "@mmomtchev/web-worker";
-import { performance } from "perf_hooks";
-import { MessageChannel, MessagePort } from "worker_threads";
 // Binary version of the classic xmlhttprequest
 import { XMLHttpRequest as _XMLHttpRequest } from "#XMLHttpRequest.cjs";
 

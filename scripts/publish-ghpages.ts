@@ -1,5 +1,5 @@
+import * as path from "node:path";
 import * as ghpages from "gh-pages";
-import * as path from "path";
 
 process.stdout.write('Publishing to "gh-pages" branch... ');
 ghpages.publish(

@@ -37,7 +37,7 @@ const pacman = new URL("./pacman.svg", import.meta.url);
   const db = (type: string, args: DbArgs) => {
     return new Promise((resolve, reject) => {
       const handler = (ev: MessageEvent) => {
-        if (ev.data.type === type + "-result") {
+        if (ev.data.type === `${type}-result`) {
           worker.removeEventListener("message", handler);
           if (ev.data.error) reject(ev.data.error);
           else resolve(ev.data.result);
@@ -73,7 +73,7 @@ const pacman = new URL("./pacman.svg", import.meta.url);
 
   for (const ex of Array.from(document.getElementsByClassName("example-sql")))
     ex.addEventListener("click", (el) => {
-      elSql.value = el.target.innerText;
+      elSql.value = el.target.textContent;
     });
 
   btnGo.addEventListener("click", async () => {
@@ -81,7 +81,7 @@ const pacman = new URL("./pacman.svg", import.meta.url);
     divResults.innerHTML = `<img id="spinner-results" src="${pacman}">`;
     try {
       const msgOpen = await db("open", {
-        filename: "file:" + encodeURI(elUrl.value),
+        filename: `file:${encodeURI(elUrl.value)}`,
         vfs: "http",
       });
       divMsg.innerHTML = JSON.stringify(msgOpen, null, 4);

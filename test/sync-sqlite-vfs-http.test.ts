@@ -20,7 +20,7 @@ const backTests = {
 };
 
 for (const back of Object.keys(backTests) as (keyof typeof backTests)[]) {
-  describe("sync SQLite w/ " + backTests[back], () => {
+  describe(`sync SQLite w/ ${backTests[back]}`, () => {
     let httpBackend: VFSHTTP.Backend;
     let db: DB;
     let sqlite3: Sqlite3Static;
@@ -44,7 +44,7 @@ for (const back of Object.keys(backTests) as (keyof typeof backTests)[]) {
           }
 
           db = new sqlite3.oo1.DB({
-            filename: "file:" + encodeURI(remoteURL),
+            filename: `file:${encodeURI(remoteURL)}`,
             vfs: "http",
           });
           assert.isTrue(db.isOpen());

@@ -55,7 +55,7 @@ sqlite3InitModule().then((sqlite3) => {
       }
     } catch (e: unknown) {
       self.postMessage({
-        type: type + "-result",
+        type: `${type}-result`,
         error: (e as Error).toString(),
       });
     }

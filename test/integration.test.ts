@@ -1,8 +1,8 @@
-import { execSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
-import * as process from "process";
-import * as url from "url";
+import { execSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as process from "node:process";
+import * as url from "node:url";
 
 describe("integration tests", () => {
   const dirname = url.fileURLToPath(new URL(import.meta.url).href);
@@ -16,7 +16,7 @@ describe("integration tests", () => {
   for (const test of list) {
     if (!fs.statSync(path.resolve(testDir, test)).isDirectory()) continue;
 
-    const karmaPath = path.resolve(testDir, test + ".karma.cjs");
+    const karmaPath = path.resolve(testDir, `${test}.karma.cjs`);
     let karma = false;
     try {
       fs.statSync(karmaPath);

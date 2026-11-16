@@ -11,12 +11,12 @@ const swapNeeded = (() => {
   u8[1] = 0x0d;
   // Big
   if (u16[0] === 0xf00d) {
-    debug["threads"]("System is Big-Endian");
+    debug.threads("System is Big-Endian");
     return false;
   }
   // Little
   if (u16[0] === 0x0df0) {
-    debug["threads"]("System is Little-Endian");
+    debug.threads("System is Little-Endian");
     return true;
   }
   throw new Error(`Failed determining endianness: ${u16}`);

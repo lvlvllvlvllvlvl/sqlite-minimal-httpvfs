@@ -99,12 +99,12 @@ export function installHttpVfs(
 
   const ioSyncWrappers = {
     xCheckReservedLock: (fid: WasmPointer, out: WasmPointer): number => {
-      debug["vfs"]("xCheckReservedLock", fid, out);
+      debug.vfs("xCheckReservedLock", fid, out);
       wasm.poke(out, 0, "i32");
       return 0;
     },
     xClose: (fid: WasmPointer): number => {
-      debug["vfs"]("xClose", fid);
+      debug.vfs("xClose", fid);
       if (!openFiles[fid]) {
         return capi.SQLITE_NOTFOUND;
       }
@@ -112,16 +112,16 @@ export function installHttpVfs(
       return 0;
     },
     xDeviceCharacteristics: (fid: WasmPointer): number => {
-      debug["vfs"]("xDeviceCharacteristics", fid);
+      debug.vfs("xDeviceCharacteristics", fid);
       return capi.SQLITE_IOCAP_IMMUTABLE;
     },
     xFileControl: (fid: WasmPointer, op: number, arg: number): number => {
-      debug["vfs"]("xFileControl", fid, op, arg);
+      debug.vfs("xFileControl", fid, op, arg);
       if (op === capi.SQLITE_FCNTL_SYNC) return capi.SQLITE_OK;
       return capi.SQLITE_NOTFOUND;
     },
     xFileSize: (fid: WasmPointer, size: WasmPointer) => {
-      debug["vfs"]("xFileSize", fid, size);
+      debug.vfs("xFileSize", fid, size);
       if (!openFiles[fid]) {
         return capi.SQLITE_NOTFOUND;
       }
@@ -130,16 +130,16 @@ export function installHttpVfs(
         return capi.SQLITE_IOERR;
       }
       const sz = new BigUint64Array(backend.shm, 0, 1)[0];
-      debug["vfs"]("file size is ", sz);
+      debug.vfs("file size is ", sz);
       wasm.poke64(size, sz);
       return capi.SQLITE_OK;
     },
     xLock: (fid: WasmPointer, lock: number) => {
-      debug["vfs"]("xLock", fid, lock);
+      debug.vfs("xLock", fid, lock);
       return 0;
     },
     xRead: (fid: WasmPointer, dest: WasmPointer, n: number, offset: bigint) => {
-      debug["vfs"]("xRead", fid, dest, n, offset);
+      debug.vfs("xRead", fid, dest, n, offset);
       if (Number(offset) > Number.MAX_SAFE_INTEGER) {
         // CampToCamp are not supported
         return capi.SQLITE_TOOBIG;
@@ -160,19 +160,19 @@ export function installHttpVfs(
       return capi.SQLITE_OK;
     },
     xSync: (fid: WasmPointer, flags: number) => {
-      debug["vfs"]("xSync", fid, flags);
+      debug.vfs("xSync", fid, flags);
       return 0;
     },
     xTruncate: (fid: WasmPointer, size: number) => {
-      debug["vfs"]("xTruncate", fid, size);
+      debug.vfs("xTruncate", fid, size);
       return 0;
     },
     xUnlock: (fid: WasmPointer, lock: number) => {
-      debug["vfs"]("xUnlock", fid, lock);
+      debug.vfs("xUnlock", fid, lock);
       return 0;
     },
     xWrite: (fid: WasmPointer, src: Uint8Array, n: number, offset: bigint) => {
-      debug["vfs"]("xWrite", fid, src, n, offset);
+      debug.vfs("xWrite", fid, src, n, offset);
       return capi.SQLITE_READONLY;
     },
   };
@@ -184,7 +184,7 @@ export function installHttpVfs(
       flags: number,
       out: WasmPointer,
     ) => {
-      debug["vfs"]("xAccess", vfs, name, flags, out);
+      debug.vfs("xAccess", vfs, name, flags, out);
       if ((flags & capi.SQLITE_OPEN_READONLY) === 0) {
         wasm.poke(out, 0, "i32");
         return capi.SQLITE_OK;
@@ -199,22 +199,22 @@ export function installHttpVfs(
       return capi.SQLITE_OK;
     },
     xCurrentTime: (vfs: WasmPointer, out: WasmPointer) => {
-      debug["vfs"]("xCurrentTime", vfs, out);
-      wasm.poke64f(out, 2440587.5 + new Date().getTime() / 86400000);
+      debug.vfs("xCurrentTime", vfs, out);
+      wasm.poke64f(out, 2440587.5 + Date.now() / 86400000);
       return capi.SQLITE_OK;
     },
     xCurrentTimeInt64: (vfs: WasmPointer, out: WasmPointer) => {
-      debug["vfs"]("xCurrentTimeInt64", vfs, out);
+      debug.vfs("xCurrentTimeInt64", vfs, out);
       wasm.poke64(
         out,
         BigInt(2440587) * BigInt(86400000) +
           BigInt(43200000) +
-          BigInt(new Date().getTime()),
+          BigInt(Date.now()),
       );
       return capi.SQLITE_OK;
     },
     xDelete: (vfs: WasmPointer, name: WasmPointer, doSyncDir: number) => {
-      debug["vfs"]("xDelete", vfs, name, doSyncDir);
+      debug.vfs("xDelete", vfs, name, doSyncDir);
       return capi.SQLITE_READONLY;
     },
     xFullPathname: (
@@ -223,12 +223,12 @@ export function installHttpVfs(
       nOut: number,
       pOut: WasmPointer,
     ) => {
-      debug["vfs"]("xFullPathname", vfs, name, nOut, pOut);
+      debug.vfs("xFullPathname", vfs, name, nOut, pOut);
       const i = wasm.cstrncpy(pOut, name, nOut);
       return i < nOut ? capi.SQLITE_OK : capi.SQLITE_CANTOPEN;
     },
     xGetLastError: (vfs: WasmPointer, nOut: number, pout: WasmPointer) => {
-      debug["vfs"]("xGetLastError", vfs, nOut, pout);
+      debug.vfs("xGetLastError", vfs, nOut, pout);
       return 0;
     },
     xOpen: (
@@ -238,7 +238,7 @@ export function installHttpVfs(
       flags: number,
       pOutFlags: WasmPointer,
     ) => {
-      debug["vfs"]("xOpen", vfs, name, fid, flags, pOutFlags);
+      debug.vfs("xOpen", vfs, name, fid, flags, pOutFlags);
       if (name === 0) {
         console.error("HTTP VFS does not support anonymous files");
         return capi.SQLITE_CANTOPEN;
@@ -260,7 +260,7 @@ export function installHttpVfs(
         return capi.SQLITE_IOERR;
       }
       if (r !== 0) {
-        debug["vfs"]("xOpen", r);
+        debug.vfs("xOpen", r);
         return capi.SQLITE_CANTOPEN;
       }
       return capi.SQLITE_OK;

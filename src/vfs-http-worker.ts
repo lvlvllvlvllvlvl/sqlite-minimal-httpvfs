@@ -134,13 +134,13 @@ const backendAsyncMethods: Record<
         // a value of 1 represents a page size of 65536.
         entry.pageSize = 65536;
       }
-      debug["vfs"](`page size is ${entry.pageSize}`);
+      debug.vfs(`page size is ${entry.pageSize}`);
       if (entry.pageSize !== 1024) {
         // If the page size is not 1024 we can't keep this "page" in the cache
         console.warn(
           `Page size for ${msg.url} is ${entry.pageSize}, recommended size is 1024`,
         );
-        cache.delete(entry.id + "|0");
+        cache.delete(`${entry.id}|0`);
       }
       if (
         entry.pageSize >
@@ -156,25 +156,25 @@ const backendAsyncMethods: Record<
     const len = BigInt(msg.n);
     const page = msg.offset / pageSize;
     if (page * pageSize !== msg.offset)
-      debug["vfs"](`Read chunk ${msg.offset}:${msg.n} is not page-aligned`);
+      debug.vfs(`Read chunk ${msg.offset}:${msg.n} is not page-aligned`);
     let pageStart = page * pageSize;
     if (pageStart + pageSize < msg.offset + len)
       throw new Error(
         `Read chunk ${msg.offset}:${msg.n} spans across a page-boundary`,
       );
 
-    const cacheId = entry.id + "|" + page;
+    const cacheId = `${entry.id}|${page}`;
     let data = cache.get(cacheId);
     if (data instanceof Promise)
       // This means that another thread has requested this segment
       data = await data;
 
     if (typeof data === "number") {
-      debug["cache"](`cache hit (multi-page segment) for ${msg.url}:${page}`);
+      debug.cache(`cache hit (multi-page segment) for ${msg.url}:${page}`);
 
       // This page is present as a segment of a super-page
       const newPageStart = BigInt(data) * pageSize;
-      data = cache.get(entry.id + "|" + data);
+      data = cache.get(`${entry.id}|${data}`);
       if (data instanceof Promise) data = await data;
       if (data instanceof Uint8Array) {
         // Not all subpages are valid, there are two possible cases
@@ -188,22 +188,22 @@ const backendAsyncMethods: Record<
     }
 
     if (typeof data === "undefined") {
-      debug["cache"](`cache miss for ${msg.url}:${page}`);
+      debug.cache(`cache miss for ${msg.url}:${page}`);
 
       let chunkSize = entry.pageSize;
       // If the previous page is in the cache, we double the page size
       // This was the original page merging algorithm implemented by @phiresky
-      let prev = page > 0 && cache.get(entry.id + "|" + (Number(page) - 1));
+      let prev = page > 0 && cache.get(`${entry.id}|${Number(page) - 1}`);
       if (prev) {
         if (prev instanceof Promise) {
-          debug["cache"](`previous page ${Number(page) - 1} still downloading`);
+          debug.cache(`previous page ${Number(page) - 1} still downloading`);
           prev = await prev;
         }
         if (typeof prev === "number") {
-          debug["cache"](`previous page ${Number(page) - 1} is a super page`);
-          prev = cache.get(entry.id + "|" + prev) as Uint8Array;
+          debug.cache(`previous page ${Number(page) - 1} is a super page`);
+          prev = cache.get(`${entry.id}|${prev}`) as Uint8Array;
           if (prev instanceof Promise)
-            debug["cache"](
+            debug.cache(
               `previous superpage ${Number(page) - 1} is still downloading`,
             );
           prev = await prev;
@@ -211,17 +211,17 @@ const backendAsyncMethods: Record<
         if (prev instanceof Uint8Array) {
           // Valid superpage
           chunkSize = prev.byteLength * 2;
-          debug["cache"](
+          debug.cache(
             `downloading super page of size ${chunkSize} starting at page ${Number(page)}`,
           );
         } else {
-          debug["cache"](`previous page disappeared: ${prev}`);
+          debug.cache(`previous page disappeared: ${prev}`);
         }
       }
       const pages = chunkSize / entry.pageSize;
 
       // Download a new segment
-      debug["http"](
+      debug.http(
         `downloading page ${page} of size ${chunkSize} starting at ${pageStart}`,
       );
       const resp = fetch(msg.url, {
@@ -246,7 +246,7 @@ const backendAsyncMethods: Record<
       cache.set(cacheId, resp);
       // These point to the parent super-page and resolve at the same time as resp
       for (let i = Number(page) + 1; i < Number(page) + pages; i++) {
-        const id = entry.id + "|" + i;
+        const id = `${entry.id}|${i}`;
         cache.set(
           id,
           resp
@@ -269,7 +269,7 @@ const backendAsyncMethods: Record<
         );
       }
     } else {
-      debug["cache"](`cache hit for ${msg.url}:${page}`);
+      debug.cache(`cache hit for ${msg.url}:${page}`);
     }
 
     const pageOffset = Number(msg.offset - pageStart);
@@ -295,12 +295,12 @@ async function workMessage(
   this: Consumer,
   { data }: { data: VFSHTTP.Message },
 ) {
-  debug["threads"]("Received new work message", this, data);
+  debug.threads("Received new work message", this, data);
   let r: number;
   try {
     r = await backendAsyncMethods[data.msg](data, this);
 
-    debug["threads"]("operation successful", this, r);
+    debug.threads("operation successful", this, r);
     Atomics.store(this.lock, 0, r);
   } catch (e) {
     console.error(
@@ -312,7 +312,7 @@ async function workMessage(
 }
 
 globalThis.onmessage = ({ data }) => {
-  debug["threads"]("Received new control message", data);
+  debug.threads("Received new control message", data);
   switch (data.msg) {
     case "handshake":
       {

@@ -12,7 +12,7 @@ import "../test/setup.js";
   });
   // Multiple DB workers can be created, all sharing the same backend cache
   const db = await createSQLiteThread({ http: httpBackend });
-  await db("open", { filename: "file:" + encodeURI(remoteURL), vfs: "http" });
+  await db("open", { filename: `file:${encodeURI(remoteURL)}`, vfs: "http" });
   await db("exec", {
     sql:
       "SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles " +
