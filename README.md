@@ -3,8 +3,8 @@
 HTTP VFS for SQLite WASM
 
 [![License: ISC](https://img.shields.io/github/license/lvlvllvlvllvlvl/sqlite-minimal-httpvfs)](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/blob/main/LICENSE)
-[![Node.js CI](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/node.js.yml/badge.svg)](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/node.js.yml)
-[![codecov](https://codecov.io/gh/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/branch/main/graph/badge.svg?token=SLQOP9XTEV)](https://codecov.io/gh/lvlvllvlvllvlvl/sqlite-minimal-httpvfs)
+[![npm version](https://img.shields.io/npm/v/sqlite-minimal-httpvfs)](https://www.npmjs.com/package/sqlite-minimal-httpvfs)
+[![test](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/test.yml/badge.svg)](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs/actions/workflows/test.yml)
 
 
 This project is a fork of [@mmomtchev](https://github.com/mmomtchev/)/[sqlite-wasm-http](https://github.com/lvlvllvlvllvlvl/sqlite-minimal-httpvfs) inspired by [@phiresky](https://github.com/phiresky/)/[sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs).

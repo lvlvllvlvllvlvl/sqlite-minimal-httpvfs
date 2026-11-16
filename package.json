@@ -30,8 +30,7 @@
     "publish:gh": "tsx scripts/publish-ghpages.ts",
     "preversion": "npm test",
     "version": "npm run doc && git add package.json docs",
-    "postversion": "git push && git push --tags && npm run publish:gh",
-    "postpublish": "gh workflow run npm.yml -F version=$npm_package_version"
+    "postversion": "git push && git push --tags && npm run publish:gh"
   },
   "repository": {
     "type": "git",
