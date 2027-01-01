@@ -1,6 +1,6 @@
 {
   "name": "sqlite-minimal-httpvfs",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "HTTP backend for SQLite3-WASM VFS",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
