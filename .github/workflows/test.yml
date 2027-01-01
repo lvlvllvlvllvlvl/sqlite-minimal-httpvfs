@@ -24,7 +24,19 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm ci
       - name: Run tests
-        run: npm test
+        shell: bash
+        run: |
+          if output=$(npm test 2>&1); then
+            printf '%s\n' "$output"
+          else
+            status=$?
+            printf '%s\n' "$output"
+            details=$(printf '%s\n' "$output" | tail -n 30 | tr '\n' ' ')
+            details=${details//%/%25}
+            details=${details//$'\r'/%0D}
+            echo "::error title=Test failure::$details"
+            exit "$status"
+          fi
 
   coverage:
     runs-on: ubuntu-latest
