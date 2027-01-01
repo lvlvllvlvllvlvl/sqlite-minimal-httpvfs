@@ -1,6 +1,6 @@
 {
   "name": "sqlite-minimal-httpvfs",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "HTTP backend for SQLite3-WASM VFS",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -20,11 +20,14 @@
   },
   "scripts": {
     "start": "vite",
-    "build": "vite build",
+    "build": "tsc",
+    "build:demo": "vite build",
+    "prepack": "npm run build",
     "doc": "npx documentation build src/*.ts --shallow -f md -o docs/API.md",
-    "c8": "npx c8 mocha -i -g integration",
+    "c8": "npm run build && npx c8 mocha -i -g integration",
     "lcov": "npx c8 report --reporter=text-lcov > coverage/tests.lcov",
-    "test": "npx tsc && npm run lint && mocha",
+    "test": "npx tsc && npm run lint && mocha --grep integration --invert",
+    "test:integration": "mocha --grep integration",
     "lint": "biome check",
     "lint:fix": "biome check --write",
     "publish:gh": "tsx scripts/publish-ghpages.ts",
@@ -76,6 +79,10 @@
   "engines": {
     "node": ">=18.0.0"
   },
+  "files": [
+    "dist",
+    "deps"
+  ],
   "allowScripts": {
     "esbuild@0.27.0": true
   }

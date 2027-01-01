@@ -67,6 +67,9 @@ const backendAsyncMethods: Record<
         method: "HEAD",
         headers: { ...options?.headers },
       }).then((head) => {
+        if (!head.ok) {
+          throw new Error(`HEAD request returned HTTP ${head.status}`);
+        }
         if (head.headers.get("Accept-Ranges") !== "bytes") {
           console.warn(
             `Server for ${msg.url} does not advertise 'Accept-Ranges'. ` +
@@ -74,13 +77,40 @@ const backendAsyncMethods: Record<
               'Additionally, if using CORS, add "Access-Control-Expose-Headers: *".',
           );
         }
-        return {
+        const contentLength = head.headers.get("Content-Length");
+        const getSize = async () => {
+          if (
+            !VFSHTTP.needsContentRangeSize(
+              head.headers.get("Content-Encoding"),
+              contentLength,
+            )
+          )
+            return BigInt(contentLength as string);
+
+          const range = await fetch(msg.url, {
+            method: "GET",
+            headers: { ...options?.headers, Range: "bytes=0-0" },
+          });
+          try {
+            if (range.status !== 206) {
+              throw new Error(
+                `Range request returned HTTP ${range.status} instead of 206`,
+              );
+            }
+            return VFSHTTP.parseContentRangeTotal(
+              range.headers.get("Content-Range"),
+            );
+          } finally {
+            await range.body?.cancel();
+          }
+        };
+        return getSize().then((size) => ({
           url: msg.url,
           id: nextId++,
-          size: BigInt(head.headers.get("Content-Length") ?? 0),
+          size,
           // This will be determined on the first read
           pageSize: null,
-        };
+        }));
       });
     }
     files.set(msg.url, entry);

@@ -34,6 +34,12 @@ If you are not already familiar with [@phiresky](https://github.com/phiresky/)/[
 
 You can also check [`repoe webapp`](https://repoe-fork.github.io/webapp/?tab=sql) for an example project that uses this library.
 
+## Compressed responses and file size
+
+Some servers gzip `HEAD` responses and report the compressed `Content-Length`, even though `Range` requests address the uncompressed file. When the `Content-Encoding` is not `identity`, or `Content-Length` is missing, the VFS sends `GET` with `Range: bytes=0-0` and reads the total file size from `Content-Range`. The range request must return `206` and include a valid `Content-Range` header.
+
+For cross-origin requests, expose `Content-Encoding` and `Content-Range` with `Access-Control-Expose-Headers` so the VFS can read them. If the file size is already known, pass it as `maxFileSize` to skip `HEAD` and size detection.
+
 ## Page size
 
 It is highly recommended to decrease your SQLite page size to 1024 bytes for maximum performance:

@@ -20,7 +20,7 @@ const backTests = {
 };
 
 for (const back of Object.keys(backTests) as (keyof typeof backTests)[]) {
-  describe(`sync SQLite w/ ${backTests[back]}`, () => {
+  describe(`integration: sync SQLite w/ ${backTests[back]}`, () => {
     let httpBackend: VFSHTTP.Backend;
     let db: DB;
     let sqlite3: Sqlite3Static;

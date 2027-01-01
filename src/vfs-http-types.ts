@@ -36,6 +36,23 @@ export const defaultOptions = {
   headers: {} as Record<string, string>,
 };
 
+export function needsContentRangeSize(
+  contentEncoding: string | null,
+  contentLength: string | null,
+): boolean {
+  return (
+    contentLength === null ||
+    !/^\d+$/.test(contentLength) ||
+    (contentEncoding !== null && contentEncoding.toLowerCase() !== "identity")
+  );
+}
+
+export function parseContentRangeTotal(contentRange: string | null): bigint {
+  const match = contentRange?.match(/^bytes\s+\d+-\d+\/(\d+)$/i);
+  if (!match) throw new Error(`Invalid Content-Range header: ${contentRange}`);
+  return BigInt(match[1]);
+}
+
 export interface BackendChannel {
   port: MessagePort;
   shm: SharedArrayBuffer;

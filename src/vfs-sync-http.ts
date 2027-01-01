@@ -351,38 +351,63 @@ export function installSyncHttpVfs(
         valid = true;
       } else {
         try {
+          const headers = options?.headers ?? VFSHTTP.defaultOptions.headers;
           const xhr = new XMLHttpRequest();
           xhr.open("HEAD", url, false);
-          for (const h of Object.keys(
-            options?.headers ?? VFSHTTP.defaultOptions.headers,
-          ))
-            xhr.setRequestHeader(
-              h,
-              (options?.headers ?? VFSHTTP.defaultOptions.headers)[h],
-            );
-          xhr.onload = () => {
-            const fh = Object.create(null) as FileDescriptor;
-            fh.fid = fid;
-            fh.url = url;
-            fh.sq3File = new capi.sqlite3_file(fid);
-            fh.sq3File.$pMethods = httpIoMethods.pointer;
-            fh.size = BigInt(xhr.getResponseHeader("Content-Length") ?? 0);
-            fh.pageCache = new LRUCache({
-              maxSize:
-                (options?.cacheSize ?? VFSHTTP.defaultOptions.cacheSize) * 1024,
-              sizeCalculation: (value) => (value as Uint8Array).byteLength ?? 4,
-            });
-            if (xhr.getResponseHeader("Accept-Ranges") !== "bytes") {
-              console.warn(
-                `Server for ${url} does not advertise 'Accept-Ranges'. ` +
-                  'If the server supports it, in order to remove this message, add "Accept-Ranges: bytes". ' +
-                  'Additionally, if using CORS, add "Access-Control-Expose-Headers: *".',
+          for (const h of Object.keys(headers))
+            xhr.setRequestHeader(h, headers[h]);
+          xhr.send();
+
+          if (xhr.status < 200 || xhr.status >= 300) {
+            throw new Error(`HEAD request returned HTTP ${xhr.status}`);
+          }
+
+          const contentLength = xhr.getResponseHeader("Content-Length");
+          let size: bigint;
+          if (
+            VFSHTTP.needsContentRangeSize(
+              xhr.getResponseHeader("Content-Encoding"),
+              contentLength,
+            )
+          ) {
+            const rangeXhr = new XMLHttpRequest();
+            rangeXhr.open("GET", url, false);
+            for (const h of Object.keys(headers))
+              rangeXhr.setRequestHeader(h, headers[h]);
+            rangeXhr.setRequestHeader("Range", "bytes=0-0");
+            rangeXhr.send();
+            if (rangeXhr.status !== 206) {
+              throw new Error(
+                `Range request returned HTTP ${rangeXhr.status} instead of 206`,
               );
             }
-            openFiles[fid] = fh;
-            valid = true;
-          };
-          xhr.send();
+            size = VFSHTTP.parseContentRangeTotal(
+              rangeXhr.getResponseHeader("Content-Range"),
+            );
+          } else {
+            size = BigInt(contentLength as string);
+          }
+
+          const fh = Object.create(null) as FileDescriptor;
+          fh.fid = fid;
+          fh.url = url;
+          fh.sq3File = new capi.sqlite3_file(fid);
+          fh.sq3File.$pMethods = httpIoMethods.pointer;
+          fh.size = size;
+          fh.pageCache = new LRUCache({
+            maxSize:
+              (options?.cacheSize ?? VFSHTTP.defaultOptions.cacheSize) * 1024,
+            sizeCalculation: (value) => (value as Uint8Array).byteLength ?? 4,
+          });
+          if (xhr.getResponseHeader("Accept-Ranges") !== "bytes") {
+            console.warn(
+              `Server for ${url} does not advertise 'Accept-Ranges'. ` +
+                'If the server supports it, in order to remove this message, add "Accept-Ranges: bytes". ' +
+                'Additionally, if using CORS, add "Access-Control-Expose-Headers: *".',
+            );
+          }
+          openFiles[fid] = fh;
+          valid = true;
         } catch (e) {
           err = e as Error;
         }
