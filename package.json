@@ -1,6 +1,6 @@
 {
   "name": "sqlite-minimal-httpvfs",
-  "version": "2.1.2",
+  "version": "2.1.0",
   "description": "HTTP backend for SQLite3-WASM VFS",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -30,7 +30,7 @@
     "test:integration": "mocha --grep integration",
     "lint": "biome check",
     "lint:fix": "biome check --write",
-    "publish:gh": "tsx scripts/publish-ghpages.ts",
+    "publish:gh": "npm run build:demo && tsx scripts/publish-ghpages.ts",
     "preversion": "npm test",
     "version": "npm run doc && git add package.json docs",
     "postversion": "git push && git push --tags && npm run publish:gh"

@@ -28,9 +28,7 @@ jobs:
       - run: npm i -g npm@latest
       - run: npm ci
       - run: npm test
-      - run: |
-          git config user.name "GitHub Release Action"
-          git config user.email "119665497+lvlvllvlvllvlvl@users.noreply.github.com"
-          npm version ${{ github.event.inputs.level }}
-          git push --follow-tags
+      - run: git config user.name ".github/workflows/publish.yml"
+      - run: git config user.email "119665497+lvlvllvlvllvlvl@users.noreply.github.com"
+      - run: npm version ${{ github.event.inputs.level }}
       - run: npm stage publish
